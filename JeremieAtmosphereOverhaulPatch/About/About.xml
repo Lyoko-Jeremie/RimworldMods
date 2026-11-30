@@ -29,6 +29,10 @@
 [h1]Atmosphere Overhaul Patch[/h1]
 大气层重构 · 第三方温控 Mod 兼容补丁
 
+[b] 大气层重构的设计目的是实现一个尽可能与现实世界相符的温度、湿度、气压、大气的物理行为，如果你觉得某个行为违反游戏直觉，先回想是否与现实世界的物理行为有很大差距，然后再提出反馈。注意，由于受到物理模拟算法的限制，某些极端条件下的行为必然无法完全符合现实（例如完全真空或者绝对零度或百分百湿度）。 [/b]
+
+[b] the design goal of Atmosphere Overhaul is to implement temperature, humidity, pressure, and atmospheric physics that are as close to the real world as possible. If you feel that a certain behavior violates game intuition, first consider whether it deviates significantly from real-world physics before providing feedback. Note that due to the limitations of physical simulation algorithms, certain extreme conditions cannot be fully realistic (e.g., complete vacuum, absolute zero, or 100% humidity). [/b]
+
 支持 宜人气候 Good Climate 的主动出风口
 支持 原版温度扩展 Vanilla Temperature Expanded 的空调
 支持 原版温度扩展 Vanilla Temperature Expanded 的 HeatProxy 机制

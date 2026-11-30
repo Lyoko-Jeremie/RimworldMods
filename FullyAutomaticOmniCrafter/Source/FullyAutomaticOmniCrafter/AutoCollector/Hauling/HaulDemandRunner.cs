@@ -54,6 +54,12 @@ namespace FullyAutomaticOmniCrafter
         /// </summary>
         private const int MaxCandidatesPerGiver = 64;
 
+        /// <summary>
+        /// 填充通道诊断日志开关（[FAOC][fill] 前缀）。
+        /// 排查结束后置 false，避免正常游戏刷 Player.log；需要复现问题时改回 true 并重编。
+        /// </summary>
+        private static readonly bool FillLogEnabled = false;
+
         private static readonly HashSet<string> WhitelistedDefNames =
             new HashSet<string>(StringComparer.Ordinal)
             {
@@ -201,7 +207,7 @@ namespace FullyAutomaticOmniCrafter
             {
                 if (Prefs.DevMode)
                 {
-                    Log.Message("[FAOC][fill] " + scanner.def.defName + " 候选为空 request=" + request);
+                    if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " 候选为空 request=" + request);
                 }
                 return false;
             }
@@ -225,7 +231,7 @@ namespace FullyAutomaticOmniCrafter
             {
                 if (Prefs.DevMode)
                 {
-                    Log.Message("[FAOC][fill] " + scanner.def.defName + " 判定窗口打开失败 anchor=" + collector.Position);
+                    if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " 判定窗口打开失败 anchor=" + collector.Position);
                 }
                 return false;
             }
@@ -236,7 +242,7 @@ namespace FullyAutomaticOmniCrafter
                 {
                     if (Prefs.DevMode)
                     {
-                        Log.Message("[FAOC][fill] " + scanner.def.defName + " ShouldSkip=true");
+                        if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " ShouldSkip=true");
                     }
                     return false;
                 }
@@ -262,7 +268,7 @@ namespace FullyAutomaticOmniCrafter
                             || (isFuelBuilding ? eligibilityLogged < 4 : eligibilityLogged < 3)))
                         {
                             eligibilityLogged++;
-                            Log.Message("[FAOC][fill] " + scanner.def.defName + " 资格拒绝 "
+                            if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " 资格拒绝 "
                                 + candidate.LabelShort + " forbidden=" + candidate.IsForbidden(player)
                                 + " spawned=" + candidate.Spawned + " stack=" + candidate.stackCount
                                 + " everHaulable=" + (candidate.def != null && candidate.def.EverHaulable));
@@ -283,7 +289,7 @@ namespace FullyAutomaticOmniCrafter
                             || (isFuelBuilding ? quickDetailLogged < 4 : quickDetailLogged < 3)))
                         {
                             quickDetailLogged++;
-                            Log.Message("[FAOC][fill] " + scanner.def.defName + " 预筛拒绝 "
+                            if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " 预筛拒绝 "
                                 + candidate.LabelShort + " 原因=" + quickReason);
                         }
 
@@ -304,7 +310,7 @@ namespace FullyAutomaticOmniCrafter
                         {
                             if (Prefs.DevMode)
                             {
-                                Log.Message("[FAOC][fill] " + scanner.def.defName + " 拒绝 "
+                                if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName + " 拒绝 "
                                     + candidate.LabelShort + " 原因="
                                     + (JobFailReason.HaveReason ? JobFailReason.Reason : "(无)"));
                             }
@@ -356,7 +362,7 @@ namespace FullyAutomaticOmniCrafter
 
             if (Prefs.DevMode && (checkedCount > 0 || hasJobCount > 0 || filterRejected > 0 || quickRejected > 0))
             {
-                Log.Message("[FAOC][fill] " + scanner.def.defName
+                if (FillLogEnabled) Log.Message("[FAOC][fill] " + scanner.def.defName
                     + " 候选=" + candidates.Count
                     + " 扫描=" + examined
                     + " 预筛拒绝=" + quickRejected
@@ -379,14 +385,14 @@ namespace FullyAutomaticOmniCrafter
             bool delivered = Deliver(intent);
             if (!delivered && Prefs.DevMode)
             {
-                Log.Message("[FAOC][fill] 交付失败 kind=" + intent.Kind
+                if (FillLogEnabled) Log.Message("[FAOC][fill] 交付失败 kind=" + intent.Kind
                     + " source=" + (intent.Source == null ? "null" : intent.Source.LabelShort)
                     + " dest=" + (intent.DestThing == null ? "null" : intent.DestThing.LabelShort));
             }
             else if (delivered && Prefs.DevMode)
             {
                 CompRefuelable deliveredFuel = intent.DestThing == null ? null : intent.DestThing.TryGetComp<CompRefuelable>();
-                Log.Message("[FAOC][fill] 交付成功 kind=" + intent.Kind
+                if (FillLogEnabled) Log.Message("[FAOC][fill] 交付成功 kind=" + intent.Kind
                     + " source=" + (intent.Source == null ? "null" : intent.Source.LabelShort + "x" + intent.Source.stackCount)
                     + " dest=" + (intent.DestThing == null ? "null" : intent.DestThing.LabelShort)
                     + (deliveredFuel == null ? "" : " fuel=" + deliveredFuel.Fuel.ToString("0.#") + "/" + deliveredFuel.TargetFuelLevel.ToString("0.#")));
