@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Verse;
 using UnityEngine;
 
@@ -186,6 +186,15 @@ namespace FullyAutomaticOmniCrafter
 
             // ── 万能工作站跨图入口授权模式 ──
             Scribe_Values.Look(ref entryAuthStrict, "entryAuthStrict", true);
+
+            // ── 万能工作站任务日志窗口 ──
+            Scribe_Values.Look(ref omniWorkJournalX, "omniWorkJournalX", -1f);
+            Scribe_Values.Look(ref omniWorkJournalY, "omniWorkJournalY", -1f);
+            Scribe_Values.Look(ref omniWorkJournalWidth, "omniWorkJournalWidth", -1f);
+            Scribe_Values.Look(ref omniWorkJournalHeight, "omniWorkJournalHeight", -1f);
+
+            // ── 非工作型任务拦截（默认开启） ──
+            Scribe_Values.Look(ref rejectNonWorkProxyJobs, "rejectNonWorkProxyJobs", true);
         }
 
         /// <summary>
@@ -193,6 +202,20 @@ namespace FullyAutomaticOmniCrafter
         /// true = 未授权的地图直接拒绝派发（`ThinkResult.NoJob`）；false = 仅警告，仍放行但写日志便于诊断。
         /// </summary>
         public bool entryAuthStrict = true;
+
+        // ─── 万能工作站任务日志窗口 ─────────────────────────────────────────
+        /// <summary>任务日志窗口左上角锚点（逻辑屏幕坐标）；小于 0 表示使用默认位置。</summary>
+        public float omniWorkJournalX = -1f;
+        public float omniWorkJournalY = -1f;
+        /// <summary>任务日志窗口尺寸；小于等于 0 表示使用默认尺寸。</summary>
+        public float omniWorkJournalWidth = -1f;
+        public float omniWorkJournalHeight = -1f;
+
+        /// <summary>
+        /// 代理是否拒绝第三方 ThinkNode 派发的非工作型任务（默认开启）。
+        /// 若发现第三方用 JobGiver 派发的合法工作被误伤，可关闭并用任务日志确认来源。
+        /// </summary>
+        public bool rejectNonWorkProxyJobs = true;
     }
 
 }

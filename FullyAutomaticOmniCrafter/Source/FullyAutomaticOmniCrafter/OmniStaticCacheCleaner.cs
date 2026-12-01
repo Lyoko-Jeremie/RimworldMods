@@ -36,6 +36,8 @@ namespace FullyAutomaticOmniCrafter
             // 判定 Pawn 与填充需求缓存都按 Map / building 键持有对象引用，换 Game 必须清。
             OmniHaulJudge.ClearAll();
             HaulDemandRunner.ClearAllCaches();
+            // 任务日志是跨 Game 的静态环形缓冲，旧记录不应带进新游戏。
+            OmniWorkJournal.ClearAll();
         }
 
         /// <summary>只清与指定地图相关的静态缓存。正常删图（MapRemoved）时调用。</summary>

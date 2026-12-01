@@ -132,4 +132,22 @@
     <OmniWorkstation_StatusArea>工作范围：区域“{0}”</OmniWorkstation_StatusArea>
     <OmniWorkstation_StatusAreaEmpty>工作范围：区域（空）</OmniWorkstation_StatusAreaEmpty>
     <OmniWorkstation_StatusWholeMap>工作范围：全图</OmniWorkstation_StatusWholeMap>
+    <OmniWorkstation_JournalOpen>任务日志</OmniWorkstation_JournalOpen>
+    <OmniWorkstation_JournalOpenDesc>打开工作代理任务日志：每接到一个任务记录一条，用于判断是否存在异常任务循环派发。</OmniWorkstation_JournalOpenDesc>
+    <OmniWorkstation_JournalTitle>工作代理任务日志</OmniWorkstation_JournalTitle>
+    <OmniWorkstation_JournalClear>清空</OmniWorkstation_JournalClear>
+    <OmniWorkstation_JournalAutoScroll>自动滚动</OmniWorkstation_JournalAutoScroll>
+    <OmniWorkstation_JournalOnlyAbnormal>只看异常</OmniWorkstation_JournalOnlyAbnormal>
+    <OmniWorkstation_JournalExport>导出到日志</OmniWorkstation_JournalExport>
+    <OmniWorkstation_JournalStats>近 60 秒：工作 {0} · 非工作 {1} · 失败 {2} · 循环组 {3} · 进行中 {4}</OmniWorkstation_JournalStats>
+    <OmniWorkstation_JournalKindWork>工作型</OmniWorkstation_JournalKindWork>
+    <OmniWorkstation_JournalKindNonWork>非工作型</OmniWorkstation_JournalKindNonWork>
+    <OmniWorkstation_JournalKindBlocked>被拦截</OmniWorkstation_JournalKindBlocked>
+    <OmniWorkstation_JournalBlockedGear>着装</OmniWorkstation_JournalBlockedGear>
+    <OmniWorkstation_JournalBlockedEntry>入口</OmniWorkstation_JournalBlockedEntry>
+    <OmniWorkstation_JournalBlockedNonWork>非工作</OmniWorkstation_JournalBlockedNonWork>
+    <OmniWorkstation_JournalEndRunning>进行中（{0} tick）</OmniWorkstation_JournalEndRunning>
+    <OmniWorkstation_JournalExported>已把任务日志导出到游戏日志。</OmniWorkstation_JournalExported>
+    <OmniWorkstation_RejectNonWork>代理不接受非工作型任务</OmniWorkstation_RejectNonWork>
+    <OmniWorkstation_RejectNonWorkDesc>拒绝第三方 ThinkNode（例如 DSFI 的空闲行为）派发的非工作型任务，默认开启。若发现第三方用 JobGiver 派发的合法工作被误伤，可关闭此开关并用任务日志确认来源。</OmniWorkstation_RejectNonWorkDesc>
 </LanguageData>

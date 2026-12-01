@@ -132,4 +132,22 @@
     <OmniWorkstation_StatusArea>Work range: area "{0}"</OmniWorkstation_StatusArea>
     <OmniWorkstation_StatusAreaEmpty>Work range: area (empty)</OmniWorkstation_StatusAreaEmpty>
     <OmniWorkstation_StatusWholeMap>Work range: entire map</OmniWorkstation_StatusWholeMap>
+    <OmniWorkstation_JournalOpen>Task journal</OmniWorkstation_JournalOpen>
+    <OmniWorkstation_JournalOpenDesc>Open the work proxy task journal: every job a proxy starts is logged, so abnormal dispatch loops can be identified quickly.</OmniWorkstation_JournalOpenDesc>
+    <OmniWorkstation_JournalTitle>Work proxy task journal</OmniWorkstation_JournalTitle>
+    <OmniWorkstation_JournalClear>Clear</OmniWorkstation_JournalClear>
+    <OmniWorkstation_JournalAutoScroll>Auto-scroll</OmniWorkstation_JournalAutoScroll>
+    <OmniWorkstation_JournalOnlyAbnormal>Abnormal only</OmniWorkstation_JournalOnlyAbnormal>
+    <OmniWorkstation_JournalExport>Export to log</OmniWorkstation_JournalExport>
+    <OmniWorkstation_JournalStats>Last 60s: work {0} · non-work {1} · failed {2} · loop groups {3} · running {4}</OmniWorkstation_JournalStats>
+    <OmniWorkstation_JournalKindWork>Work</OmniWorkstation_JournalKindWork>
+    <OmniWorkstation_JournalKindNonWork>Non-work</OmniWorkstation_JournalKindNonWork>
+    <OmniWorkstation_JournalKindBlocked>Blocked</OmniWorkstation_JournalKindBlocked>
+    <OmniWorkstation_JournalBlockedGear>gear</OmniWorkstation_JournalBlockedGear>
+    <OmniWorkstation_JournalBlockedEntry>entry</OmniWorkstation_JournalBlockedEntry>
+    <OmniWorkstation_JournalBlockedNonWork>non-work</OmniWorkstation_JournalBlockedNonWork>
+    <OmniWorkstation_JournalEndRunning>running ({0} ticks)</OmniWorkstation_JournalEndRunning>
+    <OmniWorkstation_JournalExported>Task journal exported to the game log.</OmniWorkstation_JournalExported>
+    <OmniWorkstation_RejectNonWork>Proxies reject non-work jobs</OmniWorkstation_RejectNonWork>
+    <OmniWorkstation_RejectNonWorkDesc>Reject non-work jobs dispatched by third-party ThinkNodes (such as DSFI idle behavior). On by default; if legitimate third-party JobGiver work is rejected, turn this off and check the task journal for the source.</OmniWorkstation_RejectNonWorkDesc>
 </LanguageData>

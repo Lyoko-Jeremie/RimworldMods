@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -17,6 +17,8 @@ namespace FullyAutomaticOmniCrafter
         {
             Job job = ___pawn.CurJob;
             if (job == null || MapComponent_OmniWorkstation.IsIdleJob(job)) return;
+            // 任务日志：在 Job 被回收前回填结束条件与持续时间。
+            OmniWorkJournal.RecordEnded(___pawn, job, condition);
             OmniWorkFailureCache.For(___pawn)?.Ended(___pawn, job, condition);
         }
     }

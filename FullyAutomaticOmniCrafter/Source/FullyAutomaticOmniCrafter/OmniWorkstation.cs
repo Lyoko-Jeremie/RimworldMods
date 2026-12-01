@@ -472,6 +472,15 @@ namespace FullyAutomaticOmniCrafter
                 toggleAction = () => OmniWorkstationMonitor.SetVisible(!OmniWorkstationMonitor.Visible)
             };
 
+            // 任务诊断日志：只读观察代理每次接到的任务，用于定位异常循环派发。
+            yield return new Command_Action
+            {
+                defaultLabel = "OmniWorkstation_JournalOpen".Translate(),
+                defaultDesc = "OmniWorkstation_JournalOpenDesc".Translate(),
+                icon = TexButton.Info,
+                action = () => Find.WindowStack.Add(new Window_OmniWorkJournal())
+            };
+
             // 工作范围只保留「选择工作区域」与「工作半径」两个按钮：
             // 选择菜单同时承担模式切换（全图 / 圆形（无区域）/ 具体区域）。
             Command_Action selectAreaCommand = new Command_Action
@@ -3985,6 +3994,37 @@ namespace FullyAutomaticOmniCrafter
             // 不在代理池中的代理（例如已解绑）只负责把 Job 收掉。
             EndCurrentJobForManagement(pawn);
         }
+
+        /// <summary>
+        /// 中止第三方 ThinkNode（如 DSFI 的 ThinkNode_ColonistIdle）派发的非工作型 Job。
+        ///
+        /// 与 CancelUnauthorizedEntryJob 同理，这里不能 WakePumpNow：否则泵下一 tick 立刻
+        /// 重新派发，形成"唤醒 → 取消"的抖动。给一个固定短退避即可；代理入舱后不再 Tick，
+        /// 第三方空闲节点也不会继续产生任务。
+        /// </summary>
+        public void CancelNonWorkJob(Pawn pawn)
+        {
+            if (pawn == null || pawn.Destroyed) return;
+            for (int i = 0; i < proxies.Count; i++)
+            {
+                ProxyRecord record = proxies[i];
+                if (record.pawn != pawn) continue;
+                Building_OmniWorkstation station = record.station;
+                EndCurrentJobForManagement(pawn);
+                OmniWorkProxyUtility.SetActive(pawn, false);
+                if (pawn.mindState != null) pawn.mindState.Active = false;
+                PutProxyToSleep(record);
+                if (station != null && stationStates.TryGetValue(station, out StationRuntime runtime))
+                {
+                    runtime.probePawn = null;
+                    runtime.probePending = false;
+                    runtime.nextSearchTick = CurrentTick + 60;
+                }
+                return;
+            }
+            // 不在代理池中的代理（例如已解绑）只负责把 Job 收掉。
+            EndCurrentJobForManagement(pawn);
+        }
     }
 
     /// <summary>
@@ -4239,12 +4279,22 @@ namespace FullyAutomaticOmniCrafter
             if (!___pawn.Spawned) return;
             MapComponent_OmniWorkstation manager = GameComponent_OmniWorkProxyRegistry.ManagerOf(___pawn)
                 ?? ___pawn.Map.GetComponent<MapComponent_OmniWorkstation>();
-            if (manager == null) return;
+
+            // 日志采集放在 manager / OwningMap 判断之前：驻外代理也必须能看到任务流水。
             // 代理不穿戴、不装备：这类 Job 一启动就取消，代理不会握着无法完成的
             // 穿戴进度条停在原地，而是立刻入舱等调度器重新指派正常工作。
             if (MapComponent_OmniWorkstation.IsForbiddenGearJob(newJob))
             {
-                manager.CancelForbiddenGearJob(___pawn);
+                if (manager != null)
+                {
+                    OmniWorkJournal.RecordBlocked(___pawn, newJob, OmniWorkBlockReason.Gear);
+                    manager.CancelForbiddenGearJob(___pawn);
+                }
+                else
+                {
+                    // 找不到归属管理器时不会取消，按真实启动记录，避免日志与行为不符。
+                    OmniWorkJournal.RecordStarted(___pawn, newJob);
+                }
                 return;
             }
             // 入口型 Job：第三方（如 RV Auto-Embark 的 WorkGiver_TendRoom）会在**归属图上**就选中
@@ -4252,10 +4302,30 @@ namespace FullyAutomaticOmniCrafter
             // 必须在启动瞬间用同一套判据拦截。已授权的跨图工作（含 MultiFloors 的跨层 Job）不受影响。
             if (OmniWorkProxyEntryAuthorization.DeniesEntryJob(___pawn, newJob))
             {
-                manager.CancelUnauthorizedEntryJob(___pawn);
+                if (manager != null)
+                {
+                    OmniWorkJournal.RecordBlocked(___pawn, newJob, OmniWorkBlockReason.Entry);
+                    manager.CancelUnauthorizedEntryJob(___pawn);
+                }
+                else
+                {
+                    OmniWorkJournal.RecordStarted(___pawn, newJob);
+                }
                 return;
             }
+            // 非工作型任务拦截（默认开启）：第三方空闲 ThinkNode（如 DSFI 的 ThinkNode_ColonistIdle）
+            // 派发的 Job 不是 WorkGiver 工作，不应占用代理。
+            if (OmniWorkJournal.ShouldRejectNonWork(___pawn, newJob) && manager != null)
+            {
+                OmniWorkJournal.RecordBlocked(___pawn, newJob, OmniWorkBlockReason.NonWork);
+                manager.CancelNonWorkJob(___pawn);
+                return;
+            }
+
+            OmniWorkJournal.RecordStarted(___pawn, newJob);
+
             // 驻外工作时不能以"代理当前所在图"为准，否则记录会写进别的图、归属池看不到。
+            if (manager == null) return;
             if (manager.OwningMap != ___pawn.Map) return;
             if (MapComponent_OmniWorkstation.IsIdleState(___pawn)) return;
             manager.NotifyProxyStartedJob(___pawn, ___pawn.CurJob);

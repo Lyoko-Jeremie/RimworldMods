@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using Verse;
 using UnityEngine;
 
@@ -250,6 +250,13 @@ namespace FullyAutomaticOmniCrafter
                 Settings.entryAuthStrict = false;
                 OmniWorkProxyEntryAuthorization.InvalidateAll();
             }
+
+            // ── 万能工作站非工作型任务拦截（默认开启） ──────────────────
+            listing.GapLine(12f);
+            listing.CheckboxLabeled(
+                "OmniWorkstation_RejectNonWork".Translate(),
+                ref Settings.rejectNonWorkProxyJobs,
+                "OmniWorkstation_RejectNonWorkDesc".Translate());
 
             // ── 超维存储仓右键菜单刷新模式（§4） ────────────────────────
             listing.GapLine(12f);
