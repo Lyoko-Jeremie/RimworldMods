@@ -1012,6 +1012,12 @@ namespace FullyAutomaticOmniCrafter
             map.regionAndRoomUpdater.RebuildAllRegionsAndRooms();
             map.reachability.ClearCache();
             regionsDirty = false;
+
+            // 全图重建会替换所有 Region 对象，而原版 AnimalPenManager 的 PenMarkerState
+            // 缓存了 Region 引用，且不会感知 Region 重建（NeedsRecalculation 只检查门状态），
+            // 导致依赖它的围栏判定（例如 Better Pasture 的 PenContainsCell）在重建后永久失效。
+            // 这里主动清空围栏状态，让它们在下次访问时基于新 Region 重新计算。
+            map.animalPenManager?.RebuildAllPens();
         }
 
         private void CacheNetworkCells(OmniForceFieldDomeNetwork network, OmniForceFieldDomeNetwork[] cache, bool[] roomCache)
