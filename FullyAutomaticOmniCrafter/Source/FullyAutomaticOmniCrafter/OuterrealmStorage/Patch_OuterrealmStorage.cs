@@ -356,7 +356,8 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
     [HarmonyPatch(typeof(ReservationManager), "CanReserve")]
     internal static class Patch_ReservationManager_CanReserve
     {
-        private static bool Prefix(Pawn claimant, LocalTargetInfo target, int stackCount, ref bool __result)
+        private static bool Prefix(Pawn claimant, LocalTargetInfo target, int stackCount,
+            ReservationLayerDef layer, bool ignoreOtherReservations, ref bool __result)
         {
             Thing t = target.Thing;
             if (t is Building_OuterrealmVault)
@@ -424,6 +425,14 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
             {
                 return true;
             }
+            // B：原版 CanReserve 会在数量检查前用 IsAlreadyReserved 幂等放行「同一 claimant
+            // 对同一 target、同 layer」的重复预留。视图分支整体短路原版后必须补上这一语义，
+            // 否则「先预预留、再二次预留」会被 G−R 误判成数量不足。
+            if (!ignoreOtherReservations && IsAlreadyReservedBy(claimant, target, layer, req))
+            {
+                __result = true;
+                return false;
+            }
             long available = view.AvailableForReserve(t);
             available = OuterrealmExternalReservationRegistry.AdjustAvailable(claimant, t, available);
             // 外部搬运系统候选只需确认存在可取数量，入队时再按目的地需求固化数量。
@@ -436,12 +445,27 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
                     rejectedEntry != null ? ReservedForDiagnostics(gs, rejectedEntry) : 0L,
                     rejectedEntry != null ? OwnForDiagnostics(claimant, rejectedEntry) : 0L, false);
             }
+            bool billAdjusted = false;
             OuterrealmBillResourcePlan billPlan;
             if (OuterrealmBillJobUtility.Ledger?.TryGet(claimant?.CurJob, out billPlan) == true)
             {
                 OuterrealmSource source;
                 if (OuterrealmSourceResolver.TryResolve(t, out source))
+                {
                     available = OuterrealmBillJobUtility.Available(source, claimant, claimant.CurJob);
+                    billAdjusted = true;
+                }
+            }
+            // A：原版只扣「其他 claimant」的预留；AvailableForReserve 汇总了全部预留
+            // （含 claimant 自己刚写入的那一份），数量不足时先把自己的部分加回。
+            // DoBill 的 Available 已通过 QuantityBudget 扣过 own，不重复加回。
+            if (!billAdjusted && req > available && gs != null)
+            {
+                long own = gs.OwnReservedCountOf(claimant, view.GetEntryOf(t));
+                if (own > 0)
+                {
+                    available += own;
+                }
             }
             if (req > available)
             {
@@ -453,6 +477,31 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
                     shortageEntry != null && OuterrealmBillJobUtility.Ledger?.IsTransferring(shortageEntry) == true);
             }
             __result = true; // 数量足够：短路放行（见上，避免原版按副本 stackCount 误拒）
+            return false;
+        }
+
+        /// <summary>等价于原版私有 ReservationManager.IsAlreadyReserved：同一 claimant 对同一
+        /// target、同 layer 已有覆盖本次请求量的预留时，重复 CanReserve 应幂等放行。</summary>
+        private static bool IsAlreadyReservedBy(Pawn claimant, LocalTargetInfo target,
+            ReservationLayerDef layer, int toReserveResolved)
+        {
+            if (claimant?.Map == null)
+            {
+                return false;
+            }
+            List<ReservationManager.Reservation> reservations =
+                claimant.Map.reservationManager.ReservationsReadOnly;
+            for (int i = 0; i < reservations.Count; i++)
+            {
+                ReservationManager.Reservation reservation = reservations[i];
+                if (reservation.Target == target && reservation.Layer == layer
+                    && reservation.Claimant == claimant
+                    && (reservation.StackCount == ReservationManager.StackCount_All
+                        || reservation.StackCount >= toReserveResolved))
+                {
+                    return true;
+                }
+            }
             return false;
         }
 
@@ -757,6 +806,17 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
                 return true;
             }
             long available = view.AvailableForReserve(t);
+            // A：原版 CanReserveStack 只扣「其他 claimant」的预留（累加时排除自己）；
+            // 视图的 AvailableForReserve 汇总了全部预留，这里把 claimant 自己对该条目的
+            // 部分加回，否则「预预留 + ReserveMedicine 二次预留」在 G=1 时返回 0 而死循环。
+            if (gs != null)
+            {
+                long own = gs.OwnReservedCountOf(claimant, view.GetEntryOf(t));
+                if (own > 0)
+                {
+                    available += own;
+                }
+            }
             __result = (int)Math.Min(available, int.MaxValue);
             return false;
         }

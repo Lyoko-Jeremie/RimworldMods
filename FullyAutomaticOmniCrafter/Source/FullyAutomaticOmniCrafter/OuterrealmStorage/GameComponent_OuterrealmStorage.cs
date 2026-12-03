@@ -1209,6 +1209,57 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
                 + OuterrealmExternalReservationRegistry.ReservedTotal(entry);
         }
 
+        /// <summary>
+        /// claimant 自己对该全局条目已持有的预留数量。原版 CanReserve/CanReserveStack 只扣
+        /// 「其他 claimant」的预留（IsAlreadyReserved 幂等、CanReserveStack 累加时排除自己）；
+        /// 视图分支改用 G−R 汇总后 R 包含自己刚写入的预留，必须加回，否则「先预预留、
+        /// 再二次预留」的 Job（TendPatient/TendEntity）在 G=1 时得到 available=0 而失败重试。
+        /// 提交中（IsTransferring/AnyExtracting）返回 0，保持既有「整条目不可用」拒绝语义。
+        /// </summary>
+        public long OwnReservedCountOf(Pawn claimant, OuterrealmEntry entry)
+        {
+            if (claimant?.Map == null || entry == null)
+            {
+                return 0L;
+            }
+            if (Runtime.Bills.IsTransferring(entry) || OuterrealmExternalReservationRegistry.AnyExtracting(entry))
+            {
+                return 0L;
+            }
+            long own = 0L;
+            List<ReservationManager.Reservation> reservations = claimant.Map.reservationManager.ReservationsReadOnly;
+            for (int i = 0; i < reservations.Count; i++)
+            {
+                ReservationManager.Reservation reservation = reservations[i];
+                if (reservation.Claimant != claimant)
+                {
+                    continue;
+                }
+                Thing thing = reservation.Target.Thing;
+                if (thing == null || Runtime.Bills.IsBridge(reservation.Job, thing))
+                {
+                    continue;
+                }
+                OuterrealmEntry reservedEntry = (thing.holdingOwner as OuterrealmVaultViewThingOwner)?.GetEntryOf(thing);
+                if (reservedEntry == null && OuterrealmIdentityRouting.IsAnchor(thing))
+                {
+                    TryGetCanonicalEntry(thing, out reservedEntry);
+                }
+                if (!ReferenceEquals(reservedEntry, entry))
+                {
+                    continue;
+                }
+                int count = reservation.StackCount == ReservationManager.StackCount_All
+                    ? (int)Math.Min(entry.Count, thing.def.stackLimit)
+                    : reservation.StackCount;
+                if (count > 0)
+                {
+                    own += count;
+                }
+            }
+            return own;
+        }
+
         /// <summary>预留版本变化后仅重建一次全局缓存，避免每座仓分别扫描同一批 reservation。</summary>
         private void EnsureReservedTotals()
         {

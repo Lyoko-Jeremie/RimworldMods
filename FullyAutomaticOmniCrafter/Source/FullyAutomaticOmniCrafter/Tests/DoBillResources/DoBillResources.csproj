@@ -19,7 +19,6 @@
     <Compile Include="TradeDoubles.cs" />
     <Compile Include="TradeTests.cs" />
     <Compile Include="../../OuterrealmStorage/Patch_OuterrealmTrade.cs" Link="Production/Patch_OuterrealmTrade.cs" />
-    <Compile Include="../../OuterrealmStorage/OuterrealmOptionalSignature.cs" Link="Production/OuterrealmOptionalSignature.cs" />
     <Compile Include="Program.cs" />
   </ItemGroup>
 </Project>

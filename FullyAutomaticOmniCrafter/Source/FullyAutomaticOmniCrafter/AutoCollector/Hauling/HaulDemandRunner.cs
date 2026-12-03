@@ -734,13 +734,21 @@ namespace FullyAutomaticOmniCrafter
             {
                 if (!ReferenceEquals(moving, source) && !moving.Destroyed)
                 {
-                    moving.DeSpawn();
+                    // SplitOff 产物按 1.6 契约本就未 Spawned，只有整堆原实例才需要先离开地图。
+                    if (moving.Spawned)
+                    {
+                        moving.DeSpawn();
+                    }
                     GenPlace.TryPlaceThing(moving, oldPosition, oldMap, ThingPlaceMode.Near);
                 }
                 return false;
             }
 
-            moving.DeSpawn();
+            // SplitOff 返回物未 Spawned；只有整堆时的原实例（moving == source）才需要先离开地图。
+            if (moving.Spawned)
+            {
+                moving.DeSpawn();
+            }
 
             if (owner.TryAdd(moving))
             {
@@ -783,7 +791,11 @@ namespace FullyAutomaticOmniCrafter
             Map oldMap = source.MapHeld;
             Thing moving = moveCount < source.stackCount ? source.SplitOff(moveCount) : source;
 
-            moving.DeSpawn();
+            // SplitOff 返回物未 Spawned；只有整堆时的原实例（moving == source）才需要先离开地图。
+            if (moving.Spawned)
+            {
+                moving.DeSpawn();
+            }
 
             if (GenPlace.TryPlaceThing(moving, cell, map, ThingPlaceMode.Direct))
             {

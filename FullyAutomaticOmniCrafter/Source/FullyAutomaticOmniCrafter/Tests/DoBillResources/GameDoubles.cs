@@ -302,6 +302,8 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
     {
         public FakeTradeView view = new FakeTradeView();
         public bool Frozen, NoWithdraw, AllowTakeForUse;
+        // 与生产默认一致：入口搬运开关默认关闭；测试 Job 不会被 IsPortalBoundJob 判定为绑定。
+        public bool AllowPortalTransfer => false;
         public bool CanShow(Thing t) => !Frozen;
     }
     internal enum OuterrealmSourceKind { Projection, IdentityAnchor, SubspaceCanonical }
@@ -337,7 +339,12 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
             return result;
         }
     }
-    internal static class OuterrealmVaultUtil { public static bool IsProjection(Thing t) => t != null && OuterrealmSourceResolver.ProjectionMarkers.Contains(t); }
+    internal static class OuterrealmVaultUtil
+    {
+        public static bool IsProjection(Thing t) => t != null && OuterrealmSourceResolver.ProjectionMarkers.Contains(t);
+        // 测试桩：没有 MapPortal，任何 Job 都不算入口绑定，与生产 Test 场景一致。
+        public static bool IsPortalBoundJob(Job job) => false;
+    }
     internal class RuntimeState { public readonly OuterrealmBillResourceLedger Bills = new OuterrealmBillResourceLedger(); }
     internal class GameComponent_OuterrealmStorage
     {
