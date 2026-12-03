@@ -536,6 +536,22 @@ namespace FullyAutomaticOmniCrafter
                     Log.Error("[OuterrealmStorage] Optional third-party compatibility failed: " + type.FullName + "\n" + error);
                 }
             }
+
+            // 补丁安装完成后清一次 MaxHitPoints 的 stat 缓存：
+            // 若其它 [StaticConstructorOnStartup] 在本引导之前算过 MaxHitPoints，
+            // 旧值可能还留在 StatWorker 的 temporaryStatCache / immutableStatCache 里，
+            // 导致 Patch_OmniPhantomWall2_MaxHitPoints 的 1e9 被旧缓存遮蔽。
+            // 用 TryClearCache 而不是 DeleteStatCache：前者只清空字典、保留缓存实例，
+            // 后者会把字典置 null 并让该 stat 之后完全失去缓存。
+            // 用全限定名，避免为这一行给本文件增加 using RimWorld。
+            try
+            {
+                RimWorld.StatDefOf.MaxHitPoints.Worker.TryClearCache();
+            }
+            catch (System.Exception error)
+            {
+                Log.Warning("[OuterrealmStorage] Failed to clear MaxHitPoints stat cache: " + error);
+            }
         }
 
         /// <summary>

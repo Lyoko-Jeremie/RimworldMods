@@ -42,7 +42,15 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
             {
                 return false;
             }
-            // 预留送达目标（蓝图/Frame），与 JobDriver_HaulToContainer 对 Container 的预留一致
+            // 送达目标（蓝图/Frame）实现 IHaulEnroute：原版对这类容器不预约本体，而是用
+            // enrouteManager 计在途量。若这里按普通容器以 (1,1) 预约，会与 Toils_Construct
+            // 在蓝图→Frame 时补的 (5,1) 撞 MaxPawns（原版要求已有预约的 MaxPawns 完全相等），
+            // 触发 LogCouldNotReserveError。改为跳过预约：在途量由原版 enroute 计数 +
+            // 取料前复核 + FailOn 兜底；不在此登记 enroute（伪代理读档可能失联）。
+            if (TargetC.HasThing && TargetC.Thing is IHaulEnroute)
+            {
+                return true;
+            }
             return pawn.Reserve(TargetC, job, 1, 1, errorOnFailed: errorOnFailed);
         }
 
@@ -86,6 +94,21 @@ namespace FullyAutomaticOmniCrafter.OuterrealmStorage
             }
             expectedDef = copy.def;
             int want = job.count > 0 ? job.count : copy.stackCount;
+            // 蓝图/Frame 是 IHaulEnroute：原版不预约容器本体，取料前按当前在途余量截断，
+            // 避免多个代理同时取料后送达时溢出（原版 Deposit 会把多余留在 carry）。
+            if (job.GetTarget(TargetIndex.C).Thing is IHaulEnroute enroute)
+            {
+                int remaining = enroute.GetSpaceRemainingWithEnroute(copy.def, pawn);
+                if (remaining <= 0)
+                {
+                    EndJobWith(JobCondition.Incompletable);
+                    return;
+                }
+                if (want > remaining)
+                {
+                    want = remaining;
+                }
+            }
             // TryStartCarry 对 vault 副本已由 Patch_Pawn_CarryTracker_TryStartCarry 接管：
             // Boost + SplitOff + 入 carry，单趟取量受全局剩余量与 carry 空间共同约束。
             int took = pawn.carryTracker.TryStartCarry(copy, want, true);

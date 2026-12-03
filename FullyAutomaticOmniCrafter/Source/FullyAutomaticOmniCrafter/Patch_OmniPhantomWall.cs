@@ -934,4 +934,82 @@ namespace FullyAutomaticOmniCrafter
             return true;
         }
     }
+
+    // ── 万能幻影墙耐久补丁 ───────────────────────────────────────────────
+    //
+    // 目的：让 OmniPhantomWall2 的 MaxHitPoints 不随所选材质浮动，固定为
+    //       1,000,000,000。部分第三方 mod 会读取建筑耐久做判断（破墙 AI、
+    //       价值/威胁评估等）；幻影墙本身已 PreApplyDamage 全吸收、HitPoints
+    //       getter 恒满，改大耐久只是给这些判断提供“不可破坏”的信号。
+    //
+    // 为什么不能只改 XML：
+    //   材质倍率在 StatWorker.GetValueUnfinalized 内部相乘
+    //   （Source/RimWorld/StatWorker.cs:262，
+    //    a *= req.StuffDef.stuffProps.statFactors.GetStatFactorFromList(this.stat)）。
+    //   第三方材料可能给出 ×1000 的 MaxHitPoints factor；基础值再大，一旦乘出来
+    //   超过 int.MaxValue（2,147,483,647），Thing.MaxHitPoints 里的
+    //   Mathf.RoundToInt(float)（Source/Verse/Thing.cs:77-80）会走到未定义行为，
+    //   x86 上通常得到 int.MinValue（负数），比“不够大”更糟。
+    //
+    // 为什么补丁打在 StatWorker.GetValue(StatRequest, bool)：
+    //   它是 GetValue(Thing) / GetValue(Thing, Pawn) / GetValueAbstract 的共同出口
+    //   （Source/RimWorld/StatWorker.cs:77-90），一处覆盖三类读法：
+    //     · thing.MaxHitPoints
+    //     · thing.GetStatValue(StatDefOf.MaxHitPoints)
+    //     · def.BaseMaxHitPoints / def.GetStatValueAbstract(StatDefOf.MaxHitPoints)
+    //   且 GetValue(Thing) 自带 10 tick 缓存（StatWorker.cs:47-67），
+    //   调用频率远低于每帧读取的 Thing.MaxHitPoints getter，故不在 getter 上打补丁。
+    //
+    // 为什么用 Prefix：
+    //   命中目标时直接返回常量并跳过原方法，材质乘法与 FinalizeValue 都不执行，
+    //   既杜绝溢出，又比“先算一遍再 Postfix 覆盖”少一次完整 stat 计算。
+    //
+    // 数值边界（修改 FixedMaxHitPoints 前务必阅读）：
+    //   1,000,000,000 在 float 中可精确表示，×2 后仍是 2e9 < int.MaxValue；
+    //   若要调大，不要超过 2,000,000,000，也不要写 2,147,483,647f
+    //   （2^31 无法被 float 精确表示，Mathf.RoundToInt 会溢出成负数）。
+    //
+    // 兼容问题定位：
+    //   若某第三方 mod 仍读到非 1e9 的耐久，按以下顺序排查：
+    //     1. 该 mod 直接反射读 Thing.hitPointsInt 私有字段——Building_OmniPhantomWall2
+    //        的 HitPoints setter 是空实现，底层字段可能仍是 -1（既有行为，非本补丁引入）；
+    //     2. 该 mod 直接调用 StatWorker.GetValueUnfinalized（绕过本补丁）；
+    //     3. 该 mod 在更早的 [StaticConstructorOnStartup] 里缓存了旧值——
+    //        OmniCrafterHarmonyBootstrap 末尾已调用 TryClearCache() 清理一次。
+    [HarmonyPatch(typeof(StatWorker), nameof(StatWorker.GetValue),
+        new[] { typeof(StatRequest), typeof(bool) })]
+    public static class Patch_OmniPhantomWall2_MaxHitPoints
+    {
+        /// <summary>
+        /// 固定耐久基数。在 float 中可精确表示，×2 后仍低于 int.MaxValue。
+        /// 调整时只改这里；硬上限 2,000,000,000。
+        /// </summary>
+        private const float FixedMaxHitPoints = 1000000000f;
+
+        public static bool Prefix(StatWorker __instance, StatRequest req, ref float __result)
+        {
+            // 绝大多数 stat 计算只多一次引用比较。StatDef.Worker 是 lazy 缓存实例，
+            // 这里不缓存到静态字段，避免在 DefOf 初始化前访问。
+            if (__instance != StatDefOf.MaxHitPoints.Worker)
+                return true;
+
+            // 已建成物 / thing.GetStatValue 路径。
+            if (req.Thing is Building_OmniPhantomWall2)
+            {
+                __result = FixedMaxHitPoints;
+                return false;
+            }
+
+            // def 层 / GetStatValueAbstract 路径（req.Thing == null）。
+            // OmniPhantomWall2Base 及三个派生 Def 的 thingClass 都是同一类型。
+            ThingDef thingDef = req.Def as ThingDef;
+            if (thingDef != null && thingDef.thingClass == typeof(Building_OmniPhantomWall2))
+            {
+                __result = FixedMaxHitPoints;
+                return false;
+            }
+
+            return true;
+        }
+    }
 }
