@@ -48,7 +48,7 @@ namespace FullyAutomaticOmniCrafter
             Resolve();
             if (_isWallMethod == null) return false;
 
-            Log.Message("[OuterrealmStorage] 检测到 Replace Stuff，已启用万能幻影墙的 IsWall 兼容。");
+            Log.Message("[OuterrealmTeach] 检测到 Replace Stuff，已启用万能幻影墙的 IsWall 兼容。");
             return true;
         }
 
