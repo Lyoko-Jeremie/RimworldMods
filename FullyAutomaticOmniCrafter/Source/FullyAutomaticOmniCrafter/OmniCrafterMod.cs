@@ -523,13 +523,15 @@ namespace FullyAutomaticOmniCrafter
             // 核心保护先完整安装；可选第三方兼容失败不得截断选择、保存和所有权补丁。
             foreach (System.Type type in patchTypes)
                 if (System.Attribute.IsDefined(type, typeof(HarmonyLib.HarmonyPatch), false)
-                    && !IsOptionalCompatPatch(type))
+                    && !IsOptionalCompatPatch(type)
+                    && !IsPerformanceDiagnosticsPatch(type))
                     harmony.CreateClassProcessor(type).Patch();
             Log.Message("[OuterrealmStorage] Core Harmony patches installed.");
             foreach (System.Type type in patchTypes)
             {
                 if (!IsOptionalCompatPatch(type)
-                    || !System.Attribute.IsDefined(type, typeof(HarmonyLib.HarmonyPatch), false)) continue;
+                    || !System.Attribute.IsDefined(type, typeof(HarmonyLib.HarmonyPatch), false)
+                    || IsPerformanceDiagnosticsPatch(type)) continue;
                 try { harmony.CreateClassProcessor(type).Patch(); }
                 catch (System.Exception error)
                 {
@@ -562,6 +564,27 @@ namespace FullyAutomaticOmniCrafter
             {
                 Log.Warning("[OuterrealmStorage] Failed to build phantom wall def cache: " + error);
             }
+        }
+
+        /// <summary>
+        /// 性能诊断补丁总开关（PhantomWallPerfDiag.cs）。
+        /// 定位完成后置 false：这些补丁完全不安装，避免 [PhantomWallPerf] 日志
+        /// 与探针开销；需要复测时改回 true 并重新编译即可。
+        /// </summary>
+        private const bool EnablePerformanceDiagnostics = false;
+
+        /// <summary>
+        /// 判断是否为 PhantomWallPerfDiag.cs 中的性能诊断补丁。
+        /// 该文件的补丁类名统一含 PerfDiag 或 PhantomWallPerf，可整体开关。
+        /// </summary>
+        private static bool IsPerformanceDiagnosticsPatch(System.Type type)
+        {
+            if (EnablePerformanceDiagnostics)
+                return false;
+
+            string name = type.Name;
+            return name.IndexOf("PerfDiag", System.StringComparison.Ordinal) >= 0
+                || name.IndexOf("PhantomWallPerf", System.StringComparison.Ordinal) >= 0;
         }
 
         /// <summary>
