@@ -29,25 +29,15 @@ namespace FullyAutomaticOmniCrafter
 
         private static bool IsOmniPhantomWall(BuildableDef def)
         {
-            string defName = def.defName;
-            
-            // 匹配 OmniPhantomWall 和 OmniPhantomWall2 及其变体
-            if (defName.StartsWith("OmniPhantomWall") || defName.StartsWith("OmniPhantomWall2"))
-            {
+            // StartsWith("OmniPhantomWall") 已覆盖 OmniPhantomWall2 及其变体，
+            // 不需要再单独判断第二个前缀（原来的第二个条件永远不会被单独命中）。
+            if (def.defName.StartsWith("OmniPhantomWall"))
                 return true;
-            }
 
-            // 安全检查：检查类名
-            if (def is ThingDef thingDef)
-            {
-                if (typeof(Building_OmniPhantomWall).IsAssignableFrom(thingDef.thingClass) ||
-                    typeof(Building_OmniPhantomWall2).IsAssignableFrom(thingDef.thingClass))
-                {
-                    return true;
-                }
-            }
-
-            return false;
+            // 检查建筑类并支持子类；复用统一判定，避免重复 IsAssignableFrom。
+            ThingDef thingDef = def as ThingDef;
+            return thingDef != null
+                && ThingDef_AffectsRegions_Patch.IsPhantomWallThingClass(thingDef.thingClass);
         }
     }
 }

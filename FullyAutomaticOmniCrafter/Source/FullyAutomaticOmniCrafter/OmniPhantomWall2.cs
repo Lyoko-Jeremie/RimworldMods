@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
@@ -218,15 +218,26 @@ namespace FullyAutomaticOmniCrafter
 
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
-            RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(map);
+            // 先让缓存失效：base 内部的区域注册可能触发 Region 重建，必须保证
+            // RegionMaker 查询时不会读到上一版（不含这面墙）的涂色快照。
+            RegionTypeUtility_GetExpectedRegionType_Patch.MarkPhantomWall2ColoringDirty(map);
+
             base.SpawnSetup(map, respawningAfterLoad);
+
+            // base 之后墙已进入 listerBuildings，才能重建涂色、diff 出变化格并
+            // 只脏化这些格子。读档时地图本就会全量重建 Region，逐墙标脏会退化成
+            // O(N²)，只让缓存失效即可。
+            RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(
+                map, dirtyAffectedRegions: !respawningAfterLoad);
         }
 
         public override void DeSpawn(DestroyMode mode = DestroyMode.Vanish)
         {
             Map map = Map;
-            RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(map);
             base.DeSpawn(mode);
+
+            // 必须放在 base 之后：缓存重建时要看不到这面墙，才能算出拆墙后的新涂色。
+            RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(map);
         }
 
         public override void ExposeData()
@@ -250,10 +261,11 @@ namespace FullyAutomaticOmniCrafter
             
             int newSig = settings.GetSignature();
             
-            // 规则变化时只脏化当前格附近的区域，再重建 dirty 部分
+            // 规则变化时只脏化涂色真正改变的格子；批量改规则的 rebuild=false
+            // 路径只让缓存失效，最后统一由 ForceRebuildAll 全量重建。
             if (oldSig != newSig && Spawned)
             {
-                RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(Map);
+                RegionTypeUtility_GetExpectedRegionType_Patch.NotifyPhantomWall2ColoringDirty(Map, rebuild);
 
                 // 先脏化
                 if (NotifyWalkabilityChangedInvoker != null)

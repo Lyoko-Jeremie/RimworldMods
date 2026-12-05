@@ -552,6 +552,16 @@ namespace FullyAutomaticOmniCrafter
             {
                 Log.Warning("[OuterrealmStorage] Failed to clear MaxHitPoints stat cache: " + error);
             }
+            // 缓存幻影墙 ThingDef：ThingDef.AffectsRegions 是全游戏所有 Thing 的
+            // SpawnSetup/DeSpawn 都会查询的热路径，启动后走 O(1) 的 HashSet 查找。
+            try
+            {
+                ThingDef_AffectsRegions_Patch.BuildDefCache();
+            }
+            catch (System.Exception error)
+            {
+                Log.Warning("[OuterrealmStorage] Failed to build phantom wall def cache: " + error);
+            }
         }
 
         /// <summary>
