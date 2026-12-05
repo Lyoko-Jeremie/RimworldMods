@@ -74,7 +74,7 @@
 
         <holdsRoof>true</holdsRoof> <!-- 可以支撑屋顶 -->
         <altitudeLayer>Building</altitudeLayer>
-        <blockLight>true</blockLight> <!-- 像墙一样挡光 -->
+        <blockLight>false</blockLight> <!-- 幻影墙自身发光、不挡光：避免建造/拆除触发 GlowGrid.LightBlockerAdded 的全光源扫描 -->
         <!-- 幻影效果配套：去掉边缘阴影更干净 -->
         <castEdgeShadows>false</castEdgeShadows>
         <fillPercent>1</fillPercent> <!-- 100% 阻挡视线和提供掩体 -->
