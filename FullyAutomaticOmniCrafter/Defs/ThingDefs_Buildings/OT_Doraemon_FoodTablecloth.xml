@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+    <ThingDef ParentName="BuildingBase">
+        <defName>OT_Doraemon_FoodTablecloth</defName>
+        <label>food tablecloth</label>
+        <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection. A miraculous tablecloth from the future that endlessly produces whatever food you set, and the food on it never spoils.\n\nEating near it never causes the "ate without table" mood penalty.</description>
+        <thingClass>OuterrealmTech_Doraemon.Building_FoodTablecloth</thingClass>
+        <designationCategory>OuterrealmTech_Doraemon_Category</designationCategory>
+
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(3,3)</drawSize>
+        </graphicData>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth</uiIconPath>
+
+        <altitudeLayer>Building</altitudeLayer>
+        <passability>PassThroughOnly</passability>
+        <pathCost>1</pathCost>
+        <blockWind>false</blockWind>
+        <castEdgeShadows>false</castEdgeShadows>
+        <staticSunShadowHeight>0.0</staticSunShadowHeight>
+        <fillPercent>0.1</fillPercent>
+        <canOverlapZones>false</canOverlapZones>
+        <surfaceType>Eat</surfaceType>
+        <size>(3,3)</size>
+
+        <costList>
+            <Steel>150</Steel>
+            <Cloth>100</Cloth>
+        </costList>
+        <minifiedDef>MinifiedThing</minifiedDef>
+        <thingCategories>
+            <li>BuildingsFurniture</li>
+        </thingCategories>
+
+        <statBases>
+            <Mass>20</Mass>
+            <MaxHitPoints>300</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>20</Beauty>
+            <WorkToBuild>4000</WorkToBuild>
+        </statBases>
+
+        <!-- 每 tick 对账补货，必须 Normal -->
+        <tickerType>Normal</tickerType>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+        </building>
+
+        <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
+        <constructEffect>ConstructMetal</constructEffect>
+        <repairEffect>Repair</repairEffect>
+        <rotatable>false</rotatable>
+    </ThingDef>
+
+</Defs>

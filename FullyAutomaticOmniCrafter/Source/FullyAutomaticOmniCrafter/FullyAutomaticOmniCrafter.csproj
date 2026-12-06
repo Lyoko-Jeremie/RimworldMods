@@ -452,6 +452,12 @@
     <Compile Include="CompOmniKiller.cs" />
     <Compile Include="Building_VirtualStoreHost.cs" />
     <Compile Include="CompOmniVirtualStore.cs" />
+    <Compile Include="Doraemon\Building_FoodTablecloth.cs" />
+    <Compile Include="Doraemon\Dialog_FoodTablecloth.cs" />
+    <Compile Include="Doraemon\MapComponent_FoodTableclothAura.cs" />
+    <Compile Include="Doraemon\Patch_CompRottable_Active.cs" />
+    <Compile Include="Doraemon\Patch_AteWithoutTable_Room.cs" />
+    <Compile Include="Doraemon\FloatMenuOptionProvider_FoodTablecloth.cs" />
     <Compile Include="Window_OmniVirtualStoreConfig.cs" />
     <Compile Include="OmniMechRepairField.cs" />
     <Compile Include="CompOmniPowerBattery.cs" />

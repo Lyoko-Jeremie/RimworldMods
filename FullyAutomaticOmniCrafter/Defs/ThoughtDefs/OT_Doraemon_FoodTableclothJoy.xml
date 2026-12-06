@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+    <ThoughtDef>
+        <defName>OT_Doraemon_FoodTableclothJoy</defName>
+        <durationDays>0.25</durationDays>
+        <stackLimit>1</stackLimit>
+        <showBubble>true</showBubble>
+        <icon>Things/Mote/ThoughtSymbol/Food</icon>
+        <stages>
+            <li>
+                <label>是美食桌布！！！</label>
+                <description>哆啦A梦的美食桌布！想吃什么就有什么！</description>
+                <baseMoodEffect>2</baseMoodEffect>
+            </li>
+        </stages>
+    </ThoughtDef>
+
+</Defs>

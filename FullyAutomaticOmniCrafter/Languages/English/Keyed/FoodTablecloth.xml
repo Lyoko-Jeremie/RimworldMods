@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<LanguageData>
+    <FoodTablecloth_SelectFood>Select food</FoodTablecloth_SelectFood>
+    <FoodTablecloth_SelectFoodDesc>Choose the food the tablecloth will endlessly produce.</FoodTablecloth_SelectFoodDesc>
+    <FoodTablecloth_AllowHaulAway>Allow hauling food away</FoodTablecloth_AllowHaulAway>
+    <FoodTablecloth_AllowHaulAwayDesc>When enabled, colonists may haul food off the tablecloth into other storage. When disabled, food stays locked to the tablecloth, but can still be picked up or eaten via right-click.</FoodTablecloth_AllowHaulAwayDesc>
+    <FoodTablecloth_PickUpOne>Pick up one {0}</FoodTablecloth_PickUpOne>
+    <FoodTablecloth_PickUpAll>Pick up all {0}</FoodTablecloth_PickUpAll>
+</LanguageData>

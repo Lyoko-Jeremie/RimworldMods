@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<LanguageData>
+    <FoodTablecloth_SelectFood>选择食物</FoodTablecloth_SelectFood>
+    <FoodTablecloth_SelectFoodDesc>选择桌布上要无限供应的食物。</FoodTablecloth_SelectFoodDesc>
+    <FoodTablecloth_AllowHaulAway>允许搬出食物</FoodTablecloth_AllowHaulAway>
+    <FoodTablecloth_AllowHaulAwayDesc>开启后，小人可以把桌布上的食物搬到其他存储区。关闭时食物会一直锁在桌布上，但仍可右键携带与食用。</FoodTablecloth_AllowHaulAwayDesc>
+    <FoodTablecloth_PickUpOne>携带一份 {0}</FoodTablecloth_PickUpOne>
+    <FoodTablecloth_PickUpAll>携带全部 {0}</FoodTablecloth_PickUpAll>
+</LanguageData>

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+    <DesignationCategoryDef>
+        <defName>OuterrealmTech_Doraemon_Category</defName>
+        <label>Doraemon Gadgets</label>
+        <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection.</description>
+        <order>760</order>
+    </DesignationCategoryDef>
+
+</Defs>
