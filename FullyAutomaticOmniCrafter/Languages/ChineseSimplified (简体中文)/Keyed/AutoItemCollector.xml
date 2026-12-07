@@ -5,6 +5,8 @@
     <AutoItemCollector_ToggleDesc>启用或禁用本收集器。禁用后完全不扫描、不搬运。</AutoItemCollector_ToggleDesc>
     <AutoItemCollector_ManualPause>手动暂停</AutoItemCollector_ManualPause>
     <AutoItemCollector_ManualPauseDesc>手动暂停时完全停止扫描；再次点击恢复。目标已满/筛选器不匹配等自动状态只显示在详细信息中，不会改变此开关。</AutoItemCollector_ManualPauseDesc>
+    <AutoItemCollector_AutoDestroyDesignated>自动销毁标注物品</AutoItemCollector_AutoDestroyDesignated>
+    <AutoItemCollector_AutoDestroyDesignatedDesc>仅当安装 Destroy Item 模组时显示。开启后，地面物品若带有该模组的销毁标注，收集器会在搬运前瞬间销毁它（不产生心情与记录）。关闭后保持原逻辑：照常搬运，不销毁。</AutoItemCollector_AutoDestroyDesignatedDesc>
     <AutoItemCollector_ScanInterval>扫描间隔：{0} tick</AutoItemCollector_ScanInterval>
     <AutoItemCollector_ScanIntervalDesc>每隔多少 tick 扫描一次。间隔越小吞吐越高，但全图扫描越频繁。</AutoItemCollector_ScanIntervalDesc>
     <AutoItemCollector_ScanIntervalOption>{0} tick</AutoItemCollector_ScanIntervalOption>

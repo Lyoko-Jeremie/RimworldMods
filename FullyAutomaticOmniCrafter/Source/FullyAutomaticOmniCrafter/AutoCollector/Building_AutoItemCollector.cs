@@ -69,6 +69,8 @@ namespace FullyAutomaticOmniCrafter
         // ── 存档状态 ─────────────────────────────────────────────────────────
         private bool enabled = true;
         private bool manuallyPaused;
+        // DestroyItem 特别适配：搬运前按销毁标注瞬间销毁。默认开启，关闭后恢复“只搬运不销毁”。
+        private bool autoDestroyDesignated = true;
         private int scanInterval = DefaultScanInterval;
         private int maxStacksPerCycle = DefaultMaxStacksPerCycle;
         private int fillScanInterval = DefaultFillScanInterval;
@@ -130,6 +132,7 @@ namespace FullyAutomaticOmniCrafter
 
             Scribe_Values.Look(ref enabled, "enabled", true);
             Scribe_Values.Look(ref manuallyPaused, "manuallyPaused", false);
+            Scribe_Values.Look(ref autoDestroyDesignated, "autoDestroyDesignated", true);
             Scribe_Values.Look(ref scanInterval, "scanInterval", DefaultScanInterval);
             Scribe_Values.Look(ref maxStacksPerCycle, "maxStacksPerCycle", DefaultMaxStacksPerCycle);
             Scribe_Values.Look(ref fillScanInterval, "fillScanInterval", DefaultFillScanInterval);
@@ -156,6 +159,9 @@ namespace FullyAutomaticOmniCrafter
 
         /// <summary>填充通道的可达性语义（全图 / 仅物理连通）。</summary>
         public CollectorReachabilityMode ReachabilityMode => reachabilityMode;
+
+        /// <summary>是否在搬运前按 DestroyItem 的标注瞬间销毁物品。</summary>
+        public bool AutoDestroyDesignated => autoDestroyDesignated;
 
         /// <summary>填充通道的判定间隔（tick）。由本图所有收集器共享，任意一个建筑上的按钮都能改。</summary>
         public int FillScanInterval
@@ -523,9 +529,20 @@ namespace FullyAutomaticOmniCrafter
                         continue;
                     }
 
-                    if (manualDest.Accepts(t))
+                    if (!manualDest.Accepts(t))
                     {
-                        hadAcceptedCandidate = true;
+                        continue;
+                    }
+
+                    hadAcceptedCandidate = true;
+
+                    // DestroyItem 特别适配：确认本次本会把它搬走之后，才在搬运前瞬间销毁。
+                    // 一旦搬进超维存储/容器，物品 DeSpawn 后标注会被 SpawnedDesignationsOfDef
+                    // 过滤（target.Thing.Map 为 null），DestroyItem 的 WorkGiver 永远看不到它。
+                    // 详见 Docs/auto-destroy-designated-items.md。
+                    if (autoDestroyDesignated && DestroyItemCompat.TryDestroy(t))
+                    {
+                        return true;
                     }
 
                     if (TryStore(t, manualDest, IntVec3.Invalid))
@@ -551,6 +568,12 @@ namespace FullyAutomaticOmniCrafter
                     }
 
                     hadAcceptedCandidate = true;
+
+                    // DestroyItem 特别适配：同上，只有确实存在目标存储区时才销毁。
+                    if (autoDestroyDesignated && DestroyItemCompat.TryDestroy(t))
+                    {
+                        return true;
+                    }
 
                     if (TryStore(t, bestDest, cell))
                     {
@@ -715,6 +738,12 @@ namespace FullyAutomaticOmniCrafter
                     return false;
                 }
 
+                // DestroyItem 特别适配：确认本会把它搬走之后，才在搬运前瞬间销毁。
+                if (autoDestroyDesignated && DestroyItemCompat.TryDestroy(t))
+                {
+                    return true;
+                }
+
                 return TryStore(t, manualDest, IntVec3.Invalid);
             }
 
@@ -731,6 +760,12 @@ namespace FullyAutomaticOmniCrafter
             if (bestDest == null)
             {
                 return false;
+            }
+
+            // DestroyItem 特别适配：同上，只有确实存在目标存储区时才销毁。
+            if (autoDestroyDesignated && DestroyItemCompat.TryDestroy(t))
+            {
+                return true;
             }
 
             return TryStore(t, bestDest, cell);
@@ -1244,6 +1279,24 @@ namespace FullyAutomaticOmniCrafter
                     }
                 }
             };
+
+            // DestroyItem 未安装时其标注 Def 不存在，不显示该开关，也完全不执行销毁逻辑。
+            if (DestroyItemCompat.Available)
+            {
+                yield return new Command_Toggle
+                {
+                    defaultLabel = "AutoItemCollector_AutoDestroyDesignated".Translate(),
+                    defaultDesc = "AutoItemCollector_AutoDestroyDesignatedDesc".Translate(),
+                    icon = BaseContent.WhiteTex,
+                    isActive = () => autoDestroyDesignated,
+                    toggleAction = delegate
+                    {
+                        autoDestroyDesignated = !autoDestroyDesignated;
+                        status = CollectorStatus.Idle;
+                        NotifySchedulerDirty();
+                    }
+                };
+            }
 
             // 以下设置项都使用 Command_CollectorSetting：多选时按 groupKeyIgnoreContent 合并成一组，
             // 点击后由同一个菜单一次性改写所有选中建筑，而不是各改各的。
