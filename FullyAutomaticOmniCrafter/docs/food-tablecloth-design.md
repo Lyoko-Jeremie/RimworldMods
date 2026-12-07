@@ -953,17 +953,25 @@ IntVec3 cell  = Position + local.RotatedBy(Rotation);            // 本地键 �
   - `<clearBuildingArea>false</clearBuildingArea>`：关键修复。`GenConstruct.BlocksConstruction`（`GenConstruct.cs:664`）在 `!clearBuildingArea` 时直接返回 false，不再把脚下 `Fillage>=Partial` 的桌子当阻挡物；否则会走 `FirstBlockingThing` → `HandleBlockingThingJob` 生成 `Deconstruct` 拆桌。
   - `<terrainAffordanceNeeded IsNull="True" />`：任意地形。`CanBuildOnTerrain`（`GenConstruct.cs:157-192`）在 `GetTerrainAffordanceNeed` 返回 null 时跳过整段地形检查，直接返回 true。
   - `<building><isEdifice>false</isEdifice><maxItemsInCell>1</maxItemsInCell><preventDeteriorationOnTop>true</preventDeteriorationOnTop></building>`（全部写在基类，7 变体已不再写 `<building>`，XmlInheritance 递归合并）：`GenSpawn.SpawningWipes`（`GenSpawn.cs:393`）只有 `def1.IsEdifice()` 为真才 wipe 旧 edifice；非 edifice 桌布不会摧毁桌子，`SpawnSetup` 也不注册 edificeGrid。
-  - 不照抄长明书灯的 `altitudeLayer=BuildingOnTop`、`passability=Standable`、`blocksAltitudes`：会盖住食物或改变通行。
+  - 不照抄长明书灯的 `passability=Standable`、`blocksAltitudes`：会改变通行或与层绑定；`altitudeLayer=BuildingOnTop` 已采用（见下，食物 `Item` 更高，不会被盖，此前判断有误）。
 - 排查过程中新增的 `Patch_SpawningWipes_FoodTablecloth.cs`、`Patch_DiagnoseDestroy_FoodTablecloth.cs` 两个诊断补丁已在 2026-12-08 删除；功能 C# 全部保留。
-- 视觉：原版桌子 `drawerType=MapMeshOnly`（见 `Table2x2c`），在地图网格层绘制；桌布是普通 `Graphic_Single`，走 Thing 绘制层，后绘制，天然覆盖桌面。贴图只需画「布面」，`castEdgeShadows=false`、`staticSunShadowHeight=0`。
+- 视觉（2026-12-08 最终方案）：原版桌子 `drawerType=MapMeshOnly`；桌布保持继承的 `MapMeshOnly`，只把基类 `<altitudeLayer>` 抬到 `BuildingOnTop`。`SectionLayer_Things` 的 mesh 顶点高度取自 `Thing.DrawPos`（即 `altitudeLayer`），桌布比桌子（`Building`）更高、深度更近，即使桌子后打印也会被深度测试挡住；食物是 `Item`（高于 `BuildingOnTop`，且 `RealtimeOnly` 在网格层之后绘制），仍显示在桌布上方。曾试 `drawerType=RealtimeOnly` + 同高度，实测仍被桌子完全遮挡（共面深度），故放弃；也无需 `RefreshFoodDrawOrder`。贴图只需画「布面」，`castEdgeShadows=false`、`staticSunShadowHeight=0`。
 - 副作用（可接受）：
   - `GetEdifice` 仍返回下方桌子；`GetMaxItemsAllowedInCell` 取桌子的 `maxItemsInCell`（默认 1，与桌布原设定一致）。
   - 手动直放物品可能绕过桌布的 `Accepts`（自动搬运仍走 `SlotGroupParentAt` → 桌布 `Accepts`）。
   - 同格点击优先选中桌布；需拆桌布后才能选中桌子。
   - 拆掉桌子后桌布留在地上继续工作；拆掉桌布后桌子保留。
   - `terrainAffordanceNeeded=null` 后水面也能放；如需排除水面需另加轻量 `PlaceWorker`（未实施）。
-- 状态：基类三字段已落盘，1.6/1.7 双版本编译 0 错误；待游戏内验证「桌上不拆桌、沙地/岩石/水面可放、视觉覆盖、存储/进食/右键、拆装与旧档」。
+- 状态：基类字段已落盘，1.6/1.7 双版本编译 0 错误；待游戏内验证「桌上不拆桌、沙地/岩石/水面可放、视觉覆盖、存储/进食/右键、拆装与旧档」。
+
+### 13.12 实时层与食物可见性（v2.2.1）
+
+- `DrawerType` 四种：`None`（不绘制）、`RealtimeOnly`（只进 `DynamicDrawManager`，按注册顺序绘制）、`MapMeshOnly`（只进 `SectionLayer_Things`，按格子顺序打印）、`MapMeshAndRealTime`（网格层画主体，实时层只处理剪影/附加效果；`Thing.cs:1001` 的 `Graphic.Draw` 只在 `RealtimeOnly` 或未 Spawn 时执行，不会重复画主体）。
+- 食物默认 `RealtimeOnly`（`ThingDef.cs:111`），与桌布在同一 `drawThings` 列表；`RegisterDrawable` 只是 `Add`，无 altitudeLayer 排序。桌布先 spawn、补货食物后注册 → 食物后画，显示在桌布之上。
+- 最终方案（2026-12-08）：不必改 `drawerType`。只把 `altitudeLayer` 抬到 `BuildingOnTop` 即可——网格顶点高度来自 `Thing.DrawPos`，桌布高于桌子（`Building`），深度测试胜出；食物 `Item` 更高且实时层后画，仍在桌布上。`RealtimeOnly` 反而引入实时绘制与顺序竞争（重放时食物可能先注册被盖、需刷新注册顺序），已回退删除 `RefreshFoodDrawOrder` 方法。
+- 重放/读档时已有食物可能先于桌布注册，桌布会盖住食物；`Building_FoodTablecloth.SpawnSetup` 末尾调用 `RefreshFoodDrawOrder()`，对格上已有食物 `DeRegisterDrawable` + `RegisterDrawable` 重排到列表末尾。正常补货的新食物天然在末尾，无需处理。
+- 状态：已落盘，1.6/1.7 双版本编译 0 错误；待游戏内验证「桌子不外露、食物在桌布上」。
 
 ---
 
-*本文档记录截至 2026-12-08 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）、v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）与 v2.2（`isEdifice=false` + `clearBuildingArea=false` + `terrainAffordanceNeeded=null`，可铺桌面、可放任意地形，诊断补丁已删）已实现、双版本编译通过，待游戏内验证。*
+*本文档记录截至 2026-12-08 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）、v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）与 v2.2（`isEdifice=false` + `clearBuildingArea=false` + `terrainAffordanceNeeded=null`，可铺桌面、可放任意地形，诊断补丁已删）、v2.2.1（`altitudeLayer=BuildingOnTop`，修复桌上显示不全）已实现、双版本编译通过，待游戏内验证。*

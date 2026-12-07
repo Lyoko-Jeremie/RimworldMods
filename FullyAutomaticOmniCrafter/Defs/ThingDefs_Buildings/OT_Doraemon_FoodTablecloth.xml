@@ -14,7 +14,9 @@
         <designatorDropdown>OT_Doraemon_FoodTableclothGroup</designatorDropdown>
         <uiIconPath>Things/Building/Doraemon/FoodTablecloth</uiIconPath>
 
-        <altitudeLayer>Building</altitudeLayer>
+        <!-- 抬到 BuildingOnTop：桌子绘制高度是 Building，桌布更高才能在深度测试中稳定盖过桌面；
+             食物是 Item（高于 BuildingOnTop），仍然显示在桌布上方 -->
+        <altitudeLayer>BuildingOnTop</altitudeLayer>
         <passability>PassThroughOnly</passability>
         <pathCost>1</pathCost>
         <blockWind>false</blockWind>
