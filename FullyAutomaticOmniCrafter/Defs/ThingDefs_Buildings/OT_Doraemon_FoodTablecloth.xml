@@ -1,18 +1,17 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Defs>
 
-    <ThingDef ParentName="BuildingBase">
-        <defName>OT_Doraemon_FoodTablecloth</defName>
+    <!--
+        美食桌布共用基类：abstract，不出现在建筑菜单，也不参与存档。
+        所有尺寸变体只覆盖 defName / label / size / graphicData / statBases / costList，
+        其余公共字段（thingClass、surfaceType=Eat、可旋转、tickerType 等）在这里统一维护。
+    -->
+    <ThingDef Name="OT_Doraemon_FoodTableclothBase" ParentName="BuildingBase" Abstract="True">
         <label>food tablecloth</label>
         <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection. A miraculous tablecloth from the future that endlessly produces whatever food you set, and the food on it never spoils.\n\nEating near it never causes the "ate without table" mood penalty.</description>
         <thingClass>OuterrealmTech_Doraemon.Building_FoodTablecloth</thingClass>
         <designationCategory>OuterrealmTech_Doraemon_Category</designationCategory>
-
-        <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
-            <drawSize>(3,3)</drawSize>
-        </graphicData>
+        <designatorDropdown>OT_Doraemon_FoodTableclothGroup</designatorDropdown>
         <uiIconPath>Things/Building/Doraemon/FoodTablecloth</uiIconPath>
 
         <altitudeLayer>Building</altitudeLayer>
@@ -24,17 +23,30 @@
         <fillPercent>0.1</fillPercent>
         <canOverlapZones>false</canOverlapZones>
         <surfaceType>Eat</surfaceType>
-        <size>(3,3)</size>
 
-        <costList>
-            <Steel>150</Steel>
-            <Cloth>100</Cloth>
-        </costList>
         <minifiedDef>MinifiedThing</minifiedDef>
         <thingCategories>
             <li>BuildingsFurniture</li>
         </thingCategories>
 
+        <!-- 每 tick 对账补货，必须 Normal -->
+        <tickerType>Normal</tickerType>
+        <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
+        <constructEffect>ConstructMetal</constructEffect>
+        <repairEffect>Repair</repairEffect>
+        <rotatable>true</rotatable>
+    </ThingDef>
+
+    <!-- 3x3（原有尺寸，defName 保持不变以兼容旧存档） -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth</defName>
+        <label>food tablecloth (3x3)</label>
+        <size>(3,3)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(3,3)</drawSize>
+        </graphicData>
         <statBases>
             <Mass>20</Mass>
             <MaxHitPoints>300</MaxHitPoints>
@@ -42,17 +54,176 @@
             <Beauty>20</Beauty>
             <WorkToBuild>4000</WorkToBuild>
         </statBases>
-
-        <!-- 每 tick 对账补货，必须 Normal -->
-        <tickerType>Normal</tickerType>
+        <costList>
+            <Steel>150</Steel>
+            <Cloth>100</Cloth>
+        </costList>
         <building>
             <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
         </building>
+    </ThingDef>
 
-        <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
-        <constructEffect>ConstructMetal</constructEffect>
-        <repairEffect>Repair</repairEffect>
-        <rotatable>false</rotatable>
+    <!-- 1x1 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_1x1</defName>
+        <label>food tablecloth (1x1)</label>
+        <size>(1,1)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(1,1)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>3</Mass>
+            <MaxHitPoints>40</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>3</Beauty>
+            <WorkToBuild>500</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>17</Steel>
+            <Cloth>11</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+    </ThingDef>
+
+    <!-- 1x2 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_1x2</defName>
+        <label>food tablecloth (1x2)</label>
+        <size>(1,2)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(1,2)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>5</Mass>
+            <MaxHitPoints>70</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>5</Beauty>
+            <WorkToBuild>900</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>34</Steel>
+            <Cloth>22</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+    </ThingDef>
+
+    <!-- 1x3 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_1x3</defName>
+        <label>food tablecloth (1x3)</label>
+        <size>(1,3)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(1,3)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>7</Mass>
+            <MaxHitPoints>100</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>7</Beauty>
+            <WorkToBuild>1400</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>50</Steel>
+            <Cloth>34</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+    </ThingDef>
+
+    <!-- 2x2 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_2x2</defName>
+        <label>food tablecloth (2x2)</label>
+        <size>(2,2)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(2,2)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>9</Mass>
+            <MaxHitPoints>140</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>9</Beauty>
+            <WorkToBuild>1800</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>67</Steel>
+            <Cloth>45</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+    </ThingDef>
+
+    <!-- 2x3 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_2x3</defName>
+        <label>food tablecloth (2x3)</label>
+        <size>(2,3)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(2,3)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>14</Mass>
+            <MaxHitPoints>200</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>14</Beauty>
+            <WorkToBuild>2700</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>100</Steel>
+            <Cloth>67</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+    </ThingDef>
+
+    <!-- 5x5 -->
+    <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
+        <defName>OT_Doraemon_FoodTablecloth_5x5</defName>
+        <label>food tablecloth (5x5)</label>
+        <size>(5,5)</size>
+        <graphicData>
+            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
+            <graphicClass>Graphic_Single</graphicClass>
+            <drawSize>(5,5)</drawSize>
+        </graphicData>
+        <statBases>
+            <Mass>56</Mass>
+            <MaxHitPoints>840</MaxHitPoints>
+            <Flammability>0</Flammability>
+            <Beauty>56</Beauty>
+            <WorkToBuild>11100</WorkToBuild>
+        </statBases>
+        <costList>
+            <Steel>417</Steel>
+            <Cloth>278</Cloth>
+        </costList>
+        <building>
+            <maxItemsInCell>1</maxItemsInCell>
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
     </ThingDef>
 
 </Defs>

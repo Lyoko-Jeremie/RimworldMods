@@ -2,7 +2,7 @@
 
 > 项目：FullyAutomaticOmniCrafter（超维科技）
 > 适用版本：RimWorld 1.6 / 1.7（源码依据以 1.7 反编译源码为主，1.6 关键链路一致）
-> 状态：设计阶段，**尚未实现任何代码**
+> 状态：v1（单设定、固定 3x3）已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）已实现；**v2.1（7 个尺寸变体 + designatorDropdown 下拉、室外 HP 老化修复、最近格距离修复）已实现并双版本编译通过，尚未游戏内实测**（2026-12-07）
 > 来源：2026-12-05 ~ 2026-12-06 的逐轮需求讨论、rimsage 源码查证与方案推演
 
 ---
@@ -44,7 +44,22 @@
 | 11 | 右键携带 | 新增 `FloatMenuOptionProvider` + `JobDefOf.TakeInventory` |
 | 12 | 开关临时允许外搬 | `allowHaulAway` 切换 + `Notify_SlotGroupChanged` |
 | 13 | 饥饿自动吃 | 真实 spawn 食物后原版 `FoodUtility` 自动可见 |
-| 14 | 彩蛋思绪定时获得 | `ThoughtDef` + `MapComponent` 每 2500 tick + `TryGainMemoryFast` |
+| 14 | 彩蛋思绪定时获得 | `ThoughtDef` + `MapComponent` 每 250 tick（RareTick 节奏）+ `TryGainMemoryFast` |
+
+### 1.6 多格独立设定需求（2026-12-07，m01227 / m01245 / m01251 / m01268）
+
+- 对话框改为左中右三栏：左侧分类筛选、中间当前分类下的物品列表（上方搜索框）、右侧当前选择的物品列表；
+- 右侧可容纳的项数由桌布当前面积（占用格数）决定，**每一格对应一个物品项**；
+- 桌布尺寸可能任意：1x1、1x2、1x3、2x2、2x3、3x3、5x5 等，不能假定大小和形状；
+- 每格允许不同食物，也允许相同食物；默认全部为空；
+- 移除某一项时立即销毁对应格的食物；
+- 右侧只显示已填项 + `n / Capacity` 计数；
+- 旧存档迁移时用旧 `foodDef` 填满所有占用格；
+- 必须支持建筑 minify 与重新放置，且重新放置后设定跟随建筑（按建筑本地布局）；
+- `rotatable=true`，旋转后设定跟着建筑走；
+- 拖拽排序后续再实现。
+
+> 上述 v2 需求取代 v1 中「全桌单一 `foodDef`、固定 3x3、默认 `MealSimple`、右侧单列表单选」的口径；v1 的存储身份、补货、防腐、心情/彩蛋机制保持不变。
 
 ---
 
@@ -191,6 +206,16 @@ public static class Patch_CompRottable_Active
 
 拿走即离开桌布格 → `Active` 恢复正常，腐烂计时从头开始（或按原 `rotProgress` 继续，取决于原值；文档按“恢复正常腐烂”表述）。
 
+**HP 老化（Deterioration）是另一套系统**：`CompRottable` 只管腐烂；室外物品的「老化中 室外」来自 `StatDefOf.DeteriorationRate`（`StatPart_EnvironmentalEffects`：无屋顶 +50%、室外 +50%、下雨最多 ×5）。修复不需要 C#，Def 加：
+
+```xml
+<building>
+  <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+</building>
+```
+
+`SteadyEnvironmentEffects.ProtectedByEdifice`（`Source/RimWorld/SteadyEnvironmentEffects.cs:148`）检查同格 edifice 的该字段，命中后 `StatPart_EnvironmentalEffects` 把 `DeteriorationRate` 乘 `protectedByEdificeFactor`；原版 `DeteriorationRate` 该值为 0（`Defs/Core/Stats/Stats_Basics_General.xml:188`），于是 stat 归零，`Thing.DeterioratingBecauseOf`（`Source/Verse/Thing.cs:1047`）不再显示「老化中」。
+
 ### 3.7 吃饭心情
 
 原版唯一产生点：`Source/RimWorld/Toils_Ingest.cs:364-367` 的 `FinalizeIngest` initAction：
@@ -275,7 +300,7 @@ public bool IsTable
 ### 3.12 彩蛋思绪
 
 - `ThoughtDef`：`durationDays` 控制延时消失（`DurationTicks = durationDays * 60000`）；`stackLimit=1`；`showBubble=true`；`icon=Things/Mote/ThoughtSymbol/Food`；
-- `MapComponent.MapComponentTick` 每 2500 tick 检查一次；
+- `MapComponent.MapComponentTick` 每 250 tick（原版 `GenTicks.TickRareInterval`）检查一次；
 - 遍历 `map.mapPawns.AllPawnsSpawned`（用户要求所有 pawn），跳过 `pawn.needs?.mood == null`；
 - 命中条件：同房间，或 `(pawn.Position - cloth.Position).LengthHorizontalSquared <= 25`，且桌布上有当前设定的食物；
 - `MemoryThoughtHandler.TryGainMemoryFast(ThoughtDef)`：已有则 `Renew()`（仅 `age = 0`，无分配），无则新建；
@@ -312,11 +337,11 @@ for (int i = 0; i < aura.Cloths.Count; i++)
     if (pawnRoom != null && pawnRoom == cloth.GetRoom())
         return false;
 
-    // ② 双方室外 + 半径 50（中心点）
+    // ② 双方室外 + 距桌布最近格 50 格
     Room clothRoom = cloth.GetRoom();
     bool clothOutdoors = clothRoom == null || clothRoom.PsychologicallyOutdoors;
     if (pawnOutdoors && clothOutdoors
-        && (pawn.Position - cloth.Position).LengthHorizontalSquared <= 2500)
+        && cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position) <= 2500)
         return false;
 }
 return true;
@@ -325,7 +350,7 @@ return true;
 依据：
 
 - `Room.PsychologicallyOutdoors`：`Source/Verse/Room.cs:319`；
-- `IntVec3.LengthHorizontalSquared`：`Source/Verse/IntVec3.cs:39`；
+- `CellRect.ClosestDistSquaredTo(IntVec3)`：`Source/Verse/CellRect.cs:706`；用占用区域最近格而不是 `cloth.Position`（左下角），避免多格桌布边缘距离被高估；
 - `Thing.GetRoom()`：`Source/Verse/RegionAndRoomQuery.cs:46`；
 - 每顿饭最多一次，非热路径。
 
@@ -335,51 +360,49 @@ return true;
 
 ### 4.1 建筑 `ThingDef`
 
-文件：`Defs/ThingDefs_Buildings/Building_FoodTablecloth.xml`（路径按项目现有结构）
+文件：`Defs/ThingDefs_Buildings/OT_Doraemon_FoodTablecloth.xml`（abstract 基类 + 7 个尺寸变体）。
+
+公共基类 `OT_Doraemon_FoodTableclothBase`（`Abstract=True`，不进菜单、不存档）：
 
 ```xml
-<ThingDef ParentName="FurnitureBase">
-  <defName>OT_Doraemon_FoodTablecloth</defName>
-  <label>food tablecloth</label>
-  <description>...</description>
+<ThingDef Name="OT_Doraemon_FoodTableclothBase" ParentName="BuildingBase" Abstract="True">
   <thingClass>OuterrealmTech_Doraemon.Building_FoodTablecloth</thingClass>
-  <category>Building</category>
-  <size>(3,3)</size>
-  <graphicData>
-    <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-    <graphicClass>Graphic_Single</graphicClass>
-    <drawSize>(3,3)</drawSize>
-  </graphicData>
+  <designationCategory>OuterrealmTech_Doraemon_Category</designationCategory>
+  <designatorDropdown>OT_Doraemon_FoodTableclothGroup</designatorDropdown>
+  <uiIconPath>Things/Building/Doraemon/FoodTablecloth</uiIconPath>
   <altitudeLayer>Building</altitudeLayer>
-  <fillPercent>0.1</fillPercent>
   <passability>PassThroughOnly</passability>
   <pathCost>1</pathCost>
-  <surfaceType>Eat</surfaceType>
-  <blockLight>false</blockLight>
   <blockWind>false</blockWind>
   <castEdgeShadows>false</castEdgeShadows>
-  <staticSunShadowHeight>0</staticSunShadowHeight>
+  <staticSunShadowHeight>0.0</staticSunShadowHeight>
+  <fillPercent>0.1</fillPercent>
   <canOverlapZones>false</canOverlapZones>
-  <rotatable>false</rotatable>
+  <surfaceType>Eat</surfaceType>
+  <minifiedDef>MinifiedThing</minifiedDef>
   <tickerType>Normal</tickerType>
   <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
-  <designationCategory>OmniCrafter_Category</designationCategory>
-  <minifiedDef>MinifiedThing</minifiedDef>
-  <building>
-    <maxItemsInCell>1</maxItemsInCell>
-  </building>
-  <comps>
-    <!-- 不要加 CompGatherSpot！ -->
-  </comps>
+  <rotatable>true</rotatable>
 </ThingDef>
+```
+
+尺寸变体（同一文件，均 `ParentName="OT_Doraemon_FoodTableclothBase"`）：`OT_Doraemon_FoodTablecloth`（3x3，保留原 defName 兼容旧存档）、`OT_Doraemon_FoodTablecloth_1x1`、`_1x2`、`_1x3`、`_2x2`、`_2x3`、`_5x5`。每个变体只写 `size`、`graphicData.drawSize`、`statBases`、`costList` 与 `building`：
+
+```xml
+<building>
+  <maxItemsInCell>1</maxItemsInCell>
+  <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+</building>
 ```
 
 要点：
 
-- `surfaceType=Eat`：让桌上/面向格 `HasEatSurface` 为 true，并让房间被判为餐厅；
-- `passability=PassThroughOnly`：地毯可走；`canOverlapZones` 会被自动置 false；
-- `tickerType=Normal`：必须有，否则不 `Tick`；
-- `rotatable=false`：`AllSlotCellsList` 可安全缓存；
+- `surfaceType=Eat`：桌布格 `HasEatSurface` 为 true，房间被判为餐厅；
+- `passability=PassThroughOnly`：地毯可走；`canOverlapZones` 自动 false；
+- `tickerType=Normal`：必须，否则不 `Tick`；
+- `rotatable=true`：所有变体可旋转，支撑「跟着走」与 1x2/1x3/2x3 的朝向；
+- `designatorDropdown`：7 个变体在建筑菜单合并为一个「美食桌布」下拉按钮（组 `OT_Doraemon_FoodTableclothGroup`，`iconSource=Placed`，`useGridMenu` 默认 false 即列表式下拉）；
+- `preventDeteriorationOnTop=true`：`SteadyEnvironmentEffects.ProtectedByEdifice` 命中同格 edifice，`StatPart_EnvironmentalEffects` 把 `DeteriorationRate` 乘 `protectedByEdificeFactor=0`（`Stats_Basics_General.xml:188`），室外不再显示「老化中」；
 - **不加 `CompGatherSpot`**：否则 `IsTable=true`，进入原版桌子语义；
 - 不加 `CompPowerTrader`、不加 `CompProperties_Storage`（存储由 C# 实现）。
 
@@ -404,12 +427,14 @@ return true;
 </ThoughtDef>
 ```
 
-参数（待最终拍板）：`durationDays=0.25`（6 小时）、`baseMoodEffect=+2`、刷新间隔 2500 tick。
+参数（待最终拍板）：`durationDays=0.25`（6 小时）、`baseMoodEffect=+2`、刷新间隔 250 tick（RareTick 节奏）。
 
 ### 4.3 Languages
 
-- 建筑 label/description：`Languages/ChineseSimplified (简体中文)/DefInjected/ThingDef/OT_Doraemon_FoodTablecloth.xml`
+- 建筑 label/description（7 个变体各一条）：`Languages/ChineseSimplified (简体中文)/DefInjected/ThingDef/OT_Doraemon_FoodTablecloth.xml`
+- 下拉组 label：`Languages/ChineseSimplified (简体中文)/DefInjected/DesignatorDropdownGroupDef/OT_Doraemon_FoodTableclothGroup.xml`
 - 思绪：`Languages/ChineseSimplified (简体中文)/DefInjected/ThoughtDef/OT_Doraemon_FoodTableclothJoy.xml`
+- 英文对应文件在 `Languages/English/DefInjected/` 同名路径。
 - 所有显示字符串走 i18n，不在 C# 硬编码。
 
 ### 4.4 纹理
@@ -539,6 +564,8 @@ public void SetFoodDef(ThingDef def)
 
 ### 5.2 `Dialog_FoodTablecloth`
 
+> v2 已改为三栏 + 每格独立设定（见第十三章）；以下为 v1 实现记录。
+
 文件：`Source/FullyAutomaticOmniCrafter/Doraemon/Dialog_FoodTablecloth.cs`
 
 - 列出所有食品：`DefDatabase<ThingDef>.AllDefsListForReading` 中
@@ -558,7 +585,7 @@ public void SetFoodDef(ThingDef def)
 - Prefix `MemoryThoughtHandler.TryGainMemory(Thought_Memory, Pawn)`；
 - 只对 `ThoughtDefOf.AteWithoutTable` 生效；
 - 通过 `MapComponent_FoodTableclothAura` 拿桌布列表；
-- 同房间 / 双方室外 + 50 格中心点；
+- 同房间 / 双方室外 + 距桌布占用区域最近格 50 格（`CellRect.ClosestDistSquaredTo`）；
 - 每顿饭一次，非热路径。
 
 ### 5.5 `MapComponent_FoodTableclothAura`
@@ -568,8 +595,7 @@ public void SetFoodDef(ThingDef def)
 ```csharp
 public class MapComponent_FoodTableclothAura : MapComponent
 {
-    private const int CheckInterval = 2500;
-    private const int AuraRadiusSq = 25;
+    private const int AuraRadiusSq = 100;
     public readonly List<Building_FoodTablecloth> Cloths = new List<Building_FoodTablecloth>();
     // MapComponentTick：降频遍历 AllPawnsSpawned
 }
@@ -577,10 +603,10 @@ public class MapComponent_FoodTableclothAura : MapComponent
 
 - `Cloths` 由建筑 `SpawnSetup` / `DeSpawn` 维护；
 - `FinalizeInit` 时用 `map.listerBuildings.AllBuildingsColonistOfClass<Building_FoodTablecloth>()` 重建一次，防读档遗漏；
-- 每 2500 tick：
+- 每 250 tick（原版 TickRare 节奏）：
   - 空列表早退；
   - 遍历 `map.mapPawns.AllPawnsSpawned`，跳过 `needs?.mood == null`；
-  - 命中：同房间，或 5 格内且桌布上有食物；
+  - 命中：同房间，或 10 格内（`cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position)`，用占用区域最近格，不是左下角）且桌布上有食物；
   - `TryGainMemoryFast(DefOf.OT_Doraemon_FoodTableclothJoy)`；
 - 不在 `MapComponentTick` 里做 LINQ/闭包/分配。
 
@@ -635,7 +661,7 @@ public class MapComponent_FoodTableclothAura : MapComponent
 1. 补货按 15 tick + `thingIDNumber` 取模分散，避免所有桌布同 tick 集中；
 2. `AllSlotCellsList` 缓存；`ThingsListAt` 无分配遍历；
 3. 心情 Prefix 只在 `AteWithoutTable` 时执行，每顿饭一次；
-4. 彩蛋思绪每 2500 tick 一次，空列表早退，遍历 `FreeColonistsSpawned`/`AllPawnsSpawned` 现成 List；
+4. 彩蛋思绪每 250 tick（RareTick）一次，空列表早退，遍历 `FreeColonistsSpawned`/`AllPawnsSpawned` 现成 List；
 5. 距离用 `LengthHorizontalSquared`，无开方；
 6. 续期用 `TryGainMemoryFast`，已有记忆只改 `age`；
 7. 不引入每 tick 全图扫描、不 LINQ、不闭包。
@@ -676,7 +702,9 @@ public class MapComponent_FoodTableclothAura : MapComponent
 | 补货 | 直接改 `stackCount`，绝不 spawn 第二叠 |
 | 读档 | `SpawnSetup` 不补货，首帧 Tick 对账 |
 
-### 9.2 待拍板
+### 9.2 待拍板（v1，已按推荐默认实施）
+
+> v1 已按推荐默认实现并双版本编译通过、提交 `b154f740`：3x3、每建筑开关、携带保留负重、拆除保留食物、默认 `MealSimple`、思绪 +2/0.25 天/2500 tick、房间级豁免不加开关。以下保留为历史记录。
 
 1. 尺寸：1x1 / 3x3 / 5x5（推荐 3x3）；
 2. 开关粒度：每建筑 / 全局；是否影响 AutoItemCollector；
@@ -687,6 +715,20 @@ public class MapComponent_FoodTableclothAura : MapComponent
 7. 彩蛋思绪：`baseMoodEffect`（+1/+2）、`durationDays`（0.25/0.5/1）、刷新间隔（600/2500 tick）、`showBubble`；
 8. 房间级豁免是否加每桌布开关、是否要求 `ProperRoom`；
 9. 是否保留 `surfaceType=Eat`（推荐保留）。
+
+### 9.3 v2 已拍板（2026-12-07）
+
+| 项 | 决定 |
+|---|---|
+| 桌面容量 | 由建筑占用格数决定，不写死尺寸/形状 |
+| 每格设定 | 允许不同或相同食物；默认全空 |
+| 数据模型 | 建筑本地坐标键 `Dictionary<IntVec3, ThingDef>` |
+| 旋转 | `rotatable=true`，设定跟随建筑本地布局 |
+| minify/重放 | 设定随建筑对象保留，重放后按本地键恢复 |
+| 移除 | 立即销毁对应格食物 |
+| 右侧列表 | 只显示已填项 + `n / Capacity` |
+| 旧档迁移 | 旧 `foodDef` 填满所有占用格 |
+| 拖拽排序 | 后续实现 |
 
 ---
 
@@ -776,4 +818,116 @@ Source/FullyAutomaticOmniCrafter/Doraemon/FloatMenuOptionProvider_FoodTablecloth
 
 ---
 
-*本文档记录截至 2026-12-06 的设计讨论；实现前需用户对 9.2 的待拍板项给出最终决定。*
+## 十三、多格独立设定（v2）设计
+
+> 本章为 2026-12-07 讨论并确认的方案，**已实现并双版本编译通过**；13.9 的映射验证需在游戏内完成。
+
+### 13.1 核心数据模型
+
+v1 使用单个 `ThingDef foodDef` 决定所有格的食物。v2 改为按格存储：
+
+```csharp
+// 键：建筑本地格坐标（相对 Position，并按当前 Rotation 归一化）
+// 值：该格设定的食物；缺失 = 空槽，不补货
+private Dictionary<IntVec3, ThingDef> cellFoods;
+```
+
+- 容量 = `AllSlotCellsList().Count`，由 `GenAdj.CellsOccupiedBy(this)` 派生，任意 1x1 / 1xN / NxN 都成立；
+- 每格允许不同食物，也允许同种食物占多格；
+- 默认空：新建筑不填 `MealSimple`；
+- 存档：`Scribe_Collections.Look<IntVec3, ThingDef>(ref cellFoods, "cellFoods", LookMode.Value, LookMode.Def);`（`Dictionary<IntVec3, T>` 存档先例：`Source/RimWorld/Planet/Gravship.cs:192`）。
+
+### 13.2 世界格 ↔ 本地键
+
+```csharp
+IntVec3 local = (cell - Position).RotatedBy(Rotation.Opposite); // 世界格 → 本地键
+IntVec3 cell  = Position + local.RotatedBy(Rotation);            // 本地键 → 世界格
+```
+
+- `IntVec3.RotatedBy(Rot4)`：`Source/Verse/IntVec3Utility.cs:38`；
+- `Rot4.Opposite`：`Source/Verse/Rot4.cs:232`；
+- `GenAdj.CellsOccupiedBy(Thing)` 内部把 `Thing.Position` 当基准，并用 `AdjustForRotation` 处理旋转与偶数尺寸取整（`Source/Verse/GenAdj.cs:111-136`）。因此**不要假设本地坐标范围是 `0..size-1`**，每次都从当前占用格反算；
+- `Normalize` 对每个反算出的 local 再做一次正向映射，确认落在 `OccupiedRect()` 内，避免取整误差误删。
+
+### 13.3 旋转语义（`rotatable=true`）
+
+- Def 增加 `<rotatable>true</rotatable>`；
+- 语义：设定跟随**建筑本地布局**，而不是地图固定方位；
+- 1x2 竖放转横放时，两个本地键仍在，只是映射到旋转后的两格；
+- 3x3 旋转后 9 个本地键完整；
+- 蓝图放置时的旋转在建成时写入 `Rotation`，`SpawnSetup` 按它归一化；
+- `GenAdj.CellsOccupiedBy` 的遍历顺序随 `Rotation` 变化，因此 UI 槽位顺序必须按**本地坐标排序**（例如 z 优先、x 次之），不能用世界格顺序。
+
+### 13.4 minify / 重新放置 / 读档
+
+- `MinifyUtility.MakeMinified` 先 `DeSpawnOrDeselect`，再把建筑对象放入 `MinifiedThing.InnerThing`（`Source/RimWorld/MinifyUtility.cs:15-33`）；
+- `MinifiedThing.ExposeData` 用 `Scribe_Deep` 保存 `innerContainer`，建筑（含 `cellFoods`）随对象存档；
+- minify 期间 `Spawned=false`：`AllSlotCellsList()` 为空，**禁止 Normalize / 补货**，否则会误清字典；
+- 重新放置后 `SpawnSetup` 重建 cells 缓存，按本地键恢复；`Normalize` 只删除当前尺寸/形状不存在的键；
+- 食物不随建筑 minify，留在地图原地；重放后桌布为空，首帧 Tick 按设定补货；
+- 旧档迁移：旧 `foodDef` 单值 → 给所有当前占用格的本地键填同值；
+- 新建筑默认空（0 / Capacity）。
+
+### 13.5 三栏 Dialog
+
+| 区域 | 宽度 | 内容 |
+|---|---|---|
+| 左 | 170 | 分类树（`ThingCategoryDef.childCategories` 递归，`CategoryHasFood` 过滤空分类） |
+| 中 | 自适应 | 顶部搜索框 + 当前分类下的物品列表 |
+| 右 | 220 | 「已填 n / Capacity」+ 已填项列表（本地序号 + 图标 + 名称 + X 移除） |
+
+- 右侧只显示已填项，空槽不显示；
+- 中间点选 → 按本地排序找第一个空键加入；已满时灰显或提示；
+- 右侧点移除 → 删除本地键，立即销毁该格食物，不补货；
+- 同种食物可重复选择（不做去重）；
+- 拖拽排序后续实现：数据结构已是本地键，交换两个键的值即可。
+
+### 13.6 Building 改动点
+
+- `int Capacity => AllSlotCellsList().Count;`
+- `ThingDef FoodDefAt(IntVec3 cell)`：反算 local 查字典；
+- `bool AddFood(ThingDef def)`：找第一个空本地格写入；
+- `void SetFoodAt(IntVec3 cell, ThingDef def)`：覆盖设定，销毁该格旧食物并立即补；
+- `void RemoveAt(IntVec3 cell)`：删除键，立即销毁该格食物；
+- `CheckAndFill`：遍历占用格，按 `FoodDefAt` 逐格保留/销毁/补满；空键跳过；
+- `Accepts`：`thing.def == FoodDefAt(thing.Position)`，`allowHaulAway` 分支不变；
+- `HasFood`：任一已配置格上实际存在对应食物；
+- `ExposeData`：字典 + 旧 `foodDef` 迁移标记；
+- `SpawnSetup`：不再默认 `MealSimple`，只置 `dirty`；
+- Gizmo 入口不变，`SetFoodDef` 由 `AddFood` / `SetFoodAt` 组合取代。
+
+### 13.7 `rotatable` 的 Def / 图形注意
+
+- 7 个尺寸变体共用 `OT_Doraemon_FoodTableclothBase`：`size` / `graphicData.drawSize` / `statBases` / `costList` / `building` 每变体各写，其余字段继承；
+- `Graphic_Single` 支持旋转绘制，无需换 `graphicClass`；
+- `surfaceType=Eat`、`passability`、`canOverlapZones` 与旋转无关；
+- `ISlotGroupParent` / `Accepts` / 补货逻辑不依赖朝向。
+
+### 13.8 兼容性与影响面
+
+- `MapComponent_FoodTableclothAura` 的 `HasFood` 改为「任一格有食物」；
+- `Patch_CompRottable_Active`、`Patch_AteWithoutTable_Room`、右键携带 provider 不依赖单一 `foodDef`；
+- 存储身份、Critical 优先级、位置判定 `Accepts`、防腐、心情/彩蛋机制保持 v1 不变；
+- 无新增 Harmony、无新增 Def 类型；仅改 Building 坐标映射、Dialog UI、Def `rotatable` 与各尺寸 `drawSize`。
+
+### 13.9 待游戏内验证点
+
+1. 偶数尺寸旋转 90° 时 `AdjustForRotation` 的基准取整，需用 1x2、2x2、2x3、3x3 验证 local 反算与正向映射严格互逆；
+2. 旋转已建成建筑在原版通常不可直接操作，主要验证「蓝图放置旋转」与「minify 后安装」两条路径；
+3. minify 期间不补货、不 Normalize；
+4. 槽位列表按本地顺序后，旋转不应打乱显示顺序；
+5. 旧档迁移后旧 3x3 桌布外观保持不变；
+6. 7 个变体在建筑菜单合并为一个「美食桌布」下拉，能正确生成各自蓝图；
+7. 室外桌布格上的食物不再显示「老化中 室外」；
+8. 站在多格桌布任意一侧边缘（含旋转后）都应能获得彩蛋思绪 / 免疫「在地上吃饭」。
+
+### 13.10 尺寸变体与建筑菜单下拉（v2.1）
+
+- 变体：`1x1`、`1x2`、`1x3`、`2x2`、`2x3`、`3x3`（原 defName）、`5x5`；`OT_Doraemon_FoodTableclothBase` 为 abstract 公共基类。
+- `DesignatorDropdownGroupDef`：`OT_Doraemon_FoodTableclothGroup`，`label=food tablecloth`，`iconSource=Placed`，默认非网格菜单（列表式下拉）；中英 DefInjected 在 `DefInjected/DesignatorDropdownGroupDef/`。
+- `preventDeteriorationOnTop=true` 写进每个变体的 `<building>`，修复室外 HP 老化（与 `CompRottable` 的腐烂是两套系统）。
+- 距离判定统一改为 `CellRect.ClosestDistSquaredTo`（`CellRect.cs:706`），修复「多格桌布边缘偶尔不触发」的问题。
+
+---
+
+*本文档记录截至 2026-12-07 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）与 v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）已实现、双版本编译通过，待游戏内验证。*

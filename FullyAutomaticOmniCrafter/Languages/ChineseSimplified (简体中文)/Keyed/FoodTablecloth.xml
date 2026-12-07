@@ -6,4 +6,9 @@
     <FoodTablecloth_AllowHaulAwayDesc>开启后，小人可以把桌布上的食物搬到其他存储区。关闭时食物会一直锁在桌布上，但仍可右键携带与食用。</FoodTablecloth_AllowHaulAwayDesc>
     <FoodTablecloth_PickUpOne>携带一份 {0}</FoodTablecloth_PickUpOne>
     <FoodTablecloth_PickUpAll>携带全部 {0}</FoodTablecloth_PickUpAll>
+    <FoodTablecloth_Categories>食物分类</FoodTablecloth_Categories>
+    <FoodTablecloth_AllFoods>全部食物</FoodTablecloth_AllFoods>
+    <FoodTablecloth_Filled>已填槽位 {0}/{1}</FoodTablecloth_Filled>
+    <FoodTablecloth_Full>桌布已没有空余槽位。</FoodTablecloth_Full>
+    <FoodTablecloth_EmptyHint>尚未设置任何食物，点击中栏列表添加。</FoodTablecloth_EmptyHint>
 </LanguageData>

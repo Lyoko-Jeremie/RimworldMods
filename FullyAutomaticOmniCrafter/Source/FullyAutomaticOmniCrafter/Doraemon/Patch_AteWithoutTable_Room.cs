@@ -7,7 +7,7 @@ namespace OuterrealmTech_Doraemon
 {
     /// <summary>
     /// 美食桌布范围豁免「在地上吃饭」：
-    /// 同房间，或小人与桌布都在室外且距离桌布中心 50 格内，则不添加 AteWithoutTable。
+    /// 同房间，或小人与桌布都在室外且距桌布占用区域最近格 50 格内，则不添加 AteWithoutTable。
     /// </summary>
     [HarmonyPatch(typeof(MemoryThoughtHandler), "TryGainMemory", new Type[] { typeof(Thought_Memory), typeof(Pawn) })]
     public static class Patch_AteWithoutTable_Room
@@ -46,8 +46,9 @@ namespace OuterrealmTech_Doraemon
                     return false;
                 }
                 bool clothOutdoors = clothRoom == null || clothRoom.PsychologicallyOutdoors;
+                // 用占用区域最近格，而不是左下角 Position，避免多格桌布边缘被高估距离。
                 if (pawnOutdoors && clothOutdoors
-                    && (pawn.Position - cloth.Position).LengthHorizontalSquared <= OutdoorRadiusSq)
+                    && cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position) <= OutdoorRadiusSq)
                 {
                     return false;
                 }

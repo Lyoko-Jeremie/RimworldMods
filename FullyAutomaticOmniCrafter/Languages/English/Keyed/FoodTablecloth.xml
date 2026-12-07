@@ -6,4 +6,9 @@
     <FoodTablecloth_AllowHaulAwayDesc>When enabled, colonists may haul food off the tablecloth into other storage. When disabled, food stays locked to the tablecloth, but can still be picked up or eaten via right-click.</FoodTablecloth_AllowHaulAwayDesc>
     <FoodTablecloth_PickUpOne>Pick up one {0}</FoodTablecloth_PickUpOne>
     <FoodTablecloth_PickUpAll>Pick up all {0}</FoodTablecloth_PickUpAll>
+    <FoodTablecloth_Categories>Food categories</FoodTablecloth_Categories>
+    <FoodTablecloth_AllFoods>All foods</FoodTablecloth_AllFoods>
+    <FoodTablecloth_Filled>Filled {0}/{1}</FoodTablecloth_Filled>
+    <FoodTablecloth_Full>The tablecloth has no free slots.</FoodTablecloth_Full>
+    <FoodTablecloth_EmptyHint>No food configured yet. Click an item in the middle list to add it.</FoodTablecloth_EmptyHint>
 </LanguageData>

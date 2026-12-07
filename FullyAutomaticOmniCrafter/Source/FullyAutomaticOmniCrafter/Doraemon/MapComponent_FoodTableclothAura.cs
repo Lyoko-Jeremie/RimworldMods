@@ -7,12 +7,11 @@ namespace OuterrealmTech_Doraemon
     /// <summary>
     /// 美食桌布的地图级注册表与彩蛋思绪刷新器。
     /// 桌布 SpawnSetup/DeSpawn 时登记/注销，读档 FinalizeInit 时重建；
-    /// 每 2500 tick 检查一次，范围内且桌布上有食物时续期「是美食桌布！！！」。
+    /// 每 250 tick（原版 TickRare 节奏）检查一次，半径 10 格内且桌布上有食物时续期「是美食桌布！！！」。
     /// </summary>
     public class MapComponent_FoodTableclothAura : MapComponent
     {
-        private const int CheckInterval = 2500;
-        private const int AuraRadiusSq = 25;
+        private const int AuraRadiusSq = 100;
         private const string JoyThoughtDefName = "OT_Doraemon_FoodTableclothJoy";
 
         private readonly List<Building_FoodTablecloth> cloths = new List<Building_FoodTablecloth>();
@@ -62,7 +61,7 @@ namespace OuterrealmTech_Doraemon
         public override void MapComponentTick()
         {
             base.MapComponentTick();
-            if (++ticks < CheckInterval)
+            if (++ticks < GenTicks.TickRareInterval)
             {
                 return;
             }
@@ -120,8 +119,10 @@ namespace OuterrealmTech_Doraemon
                     return true;
                 }
                 bool clothOutdoors = clothRoom == null || clothRoom.PsychologicallyOutdoors;
+                // 用桌布占用区域到小人的最近距离：cloth.Position 只是左下角，
+                // 多格桌布若从角落起算会把边缘处的距离高估 1~2 格，导致「有时不出现」。
                 if (pawnOutdoors && clothOutdoors
-                    && (pawn.Position - cloth.Position).LengthHorizontalSquared <= AuraRadiusSq)
+                    && cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position) <= AuraRadiusSq)
                 {
                     return true;
                 }

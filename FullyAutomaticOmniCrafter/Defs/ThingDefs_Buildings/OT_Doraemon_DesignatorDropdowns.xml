@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+    <!-- 美食桌布尺寸变体共用的建筑菜单下拉分组 -->
+    <DesignatorDropdownGroupDef>
+        <defName>OT_Doraemon_FoodTableclothGroup</defName>
+        <label>food tablecloth</label>
+        <iconSource>Placed</iconSource>
+    </DesignatorDropdownGroupDef>
+
+</Defs>
