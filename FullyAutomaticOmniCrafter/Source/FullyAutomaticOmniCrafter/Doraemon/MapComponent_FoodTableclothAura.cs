@@ -109,20 +109,25 @@ namespace OuterrealmTech_Doraemon
             for (int i = 0; i < cloths.Count; i++)
             {
                 Building_FoodTablecloth cloth = cloths[i];
-                if (cloth == null || !cloth.Spawned || cloth.Map != map || !cloth.HasFood)
+                if (cloth == null || !cloth.Spawned || cloth.Map != map)
                 {
                     continue;
                 }
+                // 先做 O(1) 的房间/距离判定，只有真正命中的候选才查 HasFood
+                //（HasFood 要遍历占用格和每格 Thing 列表），避免 250 tick 扫描时
+                // 对全图每张桌布都做一遍重检查。
                 Room clothRoom = cloth.GetRoom();
-                if (pawnRoom != null && pawnRoom == clothRoom)
+                bool sameRoom = pawnRoom != null && pawnRoom == clothRoom;
+                bool outdoorClose = false;
+                if (!sameRoom && pawnOutdoors)
                 {
-                    return true;
+                    bool clothOutdoors = clothRoom == null || clothRoom.PsychologicallyOutdoors;
+                    // 用桌布占用区域到小人的最近距离：cloth.Position 只是左下角，
+                    // 多格桌布若从角落起算会把边缘处的距离高估 1~2 格，导致「有时不出现」。
+                    outdoorClose = clothOutdoors
+                        && cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position) <= AuraRadiusSq;
                 }
-                bool clothOutdoors = clothRoom == null || clothRoom.PsychologicallyOutdoors;
-                // 用桌布占用区域到小人的最近距离：cloth.Position 只是左下角，
-                // 多格桌布若从角落起算会把边缘处的距离高估 1~2 格，导致「有时不出现」。
-                if (pawnOutdoors && clothOutdoors
-                    && cloth.OccupiedRect().ClosestDistSquaredTo(pawn.Position) <= AuraRadiusSq)
+                if ((sameRoom || outdoorClose) && cloth.HasFood)
                 {
                     return true;
                 }
