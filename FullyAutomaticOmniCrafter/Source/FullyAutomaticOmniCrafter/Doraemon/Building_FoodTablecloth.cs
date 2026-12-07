@@ -393,14 +393,14 @@ namespace OuterrealmTech_Doraemon
             {
                 defaultLabel = "FoodTablecloth_SelectFood".Translate(),
                 defaultDesc = "FoodTablecloth_SelectFoodDesc".Translate(),
-                icon = BaseContent.WhiteTex,
+                icon = DoraemonTex.SelectFood,
                 action = () => Find.WindowStack.Add(new Dialog_FoodTablecloth(this))
             };
             yield return new Command_Toggle
             {
                 defaultLabel = "FoodTablecloth_AllowHaulAway".Translate(),
                 defaultDesc = "FoodTablecloth_AllowHaulAwayDesc".Translate(),
-                icon = BaseContent.WhiteTex,
+                icon = DoraemonTex.AllowHaulAway,
                 isActive = () => allowHaulAway,
                 toggleAction = () =>
                 {
