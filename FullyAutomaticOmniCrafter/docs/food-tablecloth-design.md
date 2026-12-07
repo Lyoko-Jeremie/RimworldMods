@@ -381,18 +381,36 @@ return true;
   <surfaceType>Eat</surfaceType>
   <minifiedDef>MinifiedThing</minifiedDef>
   <tickerType>Normal</tickerType>
-  <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
+  <!-- 可放在桌子等建筑上：BlocksConstruction 在 clearBuildingArea=false 时不再把脚下建筑当阻挡物 -->
+  <clearBuildingArea>false</clearBuildingArea>
+  <!-- 任意地形：CanBuildOnTerrain 对 terrainAffordanceNeeded==null 直接跳过地形检查 -->
+  <terrainAffordanceNeeded IsNull="True" />
   <rotatable>true</rotatable>
 </ThingDef>
 ```
 
-尺寸变体（同一文件，均 `ParentName="OT_Doraemon_FoodTableclothBase"`）：`OT_Doraemon_FoodTablecloth`（3x3，保留原 defName 兼容旧存档）、`OT_Doraemon_FoodTablecloth_1x1`、`_1x2`、`_1x3`、`_2x2`、`_2x3`、`_5x5`。每个变体只写 `size`、`graphicData.drawSize`、`statBases`、`costList` 与 `building`：
+尺寸变体（同一文件，均 `ParentName="OT_Doraemon_FoodTableclothBase"`）：`OT_Doraemon_FoodTablecloth`（3x3，保留原 defName 兼容旧存档）、`OT_Doraemon_FoodTablecloth_1x1`、`_1x2`、`_1x3`、`_2x2`、`_2x3`、`_5x5`。每个变体只写 `size`、`graphicData` 的 `texPath`/`drawSize`、`uiIconPath`、`defName`/`label`。`statBases` 与 `costList` 统一采用 1x1 版本的数值并放在基类（所有尺寸同价同耐久），变体全部继承：
 
 ```xml
 <building>
+  <isEdifice>false</isEdifice>
   <maxItemsInCell>1</maxItemsInCell>
   <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
 </building>
+<graphicData>
+  <graphicClass>Graphic_Single</graphicClass>
+</graphicData>
+<statBases>
+  <Flammability>0</Flammability>
+  <Mass>3</Mass>
+  <MaxHitPoints>40</MaxHitPoints>
+  <Beauty>3</Beauty>
+  <WorkToBuild>500</WorkToBuild>
+</statBases>
+<costList>
+  <Steel>17</Steel>
+  <Cloth>11</Cloth>
+</costList>
 ```
 
 要点：
@@ -898,7 +916,7 @@ IntVec3 cell  = Position + local.RotatedBy(Rotation);            // 本地键 �
 
 ### 13.7 `rotatable` 的 Def / 图形注意
 
-- 7 个尺寸变体共用 `OT_Doraemon_FoodTableclothBase`：`size` / `graphicData.drawSize` / `statBases` / `costList` / `building` 每变体各写，其余字段继承；
+- 7 个尺寸变体共用 `OT_Doraemon_FoodTableclothBase`：`size` / `graphicData.texPath` / `drawSize` / `uiIconPath` 每变体写；`building`、`statBases`、`costList`、`graphicClass` 等继承基类（`statBases`/`costList` 统一采用 1x1 数值）；
 - `Graphic_Single` 支持旋转绘制，无需换 `graphicClass`；
 - `surfaceType=Eat`、`passability`、`canOverlapZones` 与旋转无关；
 - `ISlotGroupParent` / `Accepts` / 补货逻辑不依赖朝向。
@@ -925,9 +943,27 @@ IntVec3 cell  = Position + local.RotatedBy(Rotation);            // 本地键 �
 
 - 变体：`1x1`、`1x2`、`1x3`、`2x2`、`2x3`、`3x3`（原 defName）、`5x5`；`OT_Doraemon_FoodTableclothBase` 为 abstract 公共基类。
 - `DesignatorDropdownGroupDef`：`OT_Doraemon_FoodTableclothGroup`，`label=food tablecloth`，`iconSource=Placed`，默认非网格菜单（列表式下拉）；中英 DefInjected 在 `DefInjected/DesignatorDropdownGroupDef/`。
-- `preventDeteriorationOnTop=true` 写进每个变体的 `<building>`，修复室外 HP 老化（与 `CompRottable` 的腐烂是两套系统）。
+- `preventDeteriorationOnTop=true` 统一写在基类 `<building>`（7 变体继承），修复室外 HP 老化（与 `CompRottable` 的腐烂是两套系统）。
 - 距离判定统一改为 `CellRect.ClosestDistSquaredTo`（`CellRect.cs:706`），修复「多格桌布边缘偶尔不触发」的问题。
+
+### 13.11 桌面叠放（v2.2，方案 A）
+
+- 目标：让桌布可以直接铺在原版桌子（及其他家具）上，视觉上覆盖桌面，并且能放在任意地形。
+- 最终做法（2026-12-08 定稿）：在基类 `OT_Doraemon_FoodTableclothBase` 顶层统一加三字段，7 个变体继承：
+  - `<clearBuildingArea>false</clearBuildingArea>`：关键修复。`GenConstruct.BlocksConstruction`（`GenConstruct.cs:664`）在 `!clearBuildingArea` 时直接返回 false，不再把脚下 `Fillage>=Partial` 的桌子当阻挡物；否则会走 `FirstBlockingThing` → `HandleBlockingThingJob` 生成 `Deconstruct` 拆桌。
+  - `<terrainAffordanceNeeded IsNull="True" />`：任意地形。`CanBuildOnTerrain`（`GenConstruct.cs:157-192`）在 `GetTerrainAffordanceNeed` 返回 null 时跳过整段地形检查，直接返回 true。
+  - `<building><isEdifice>false</isEdifice><maxItemsInCell>1</maxItemsInCell><preventDeteriorationOnTop>true</preventDeteriorationOnTop></building>`（全部写在基类，7 变体已不再写 `<building>`，XmlInheritance 递归合并）：`GenSpawn.SpawningWipes`（`GenSpawn.cs:393`）只有 `def1.IsEdifice()` 为真才 wipe 旧 edifice；非 edifice 桌布不会摧毁桌子，`SpawnSetup` 也不注册 edificeGrid。
+  - 不照抄长明书灯的 `altitudeLayer=BuildingOnTop`、`passability=Standable`、`blocksAltitudes`：会盖住食物或改变通行。
+- 排查过程中新增的 `Patch_SpawningWipes_FoodTablecloth.cs`、`Patch_DiagnoseDestroy_FoodTablecloth.cs` 两个诊断补丁已在 2026-12-08 删除；功能 C# 全部保留。
+- 视觉：原版桌子 `drawerType=MapMeshOnly`（见 `Table2x2c`），在地图网格层绘制；桌布是普通 `Graphic_Single`，走 Thing 绘制层，后绘制，天然覆盖桌面。贴图只需画「布面」，`castEdgeShadows=false`、`staticSunShadowHeight=0`。
+- 副作用（可接受）：
+  - `GetEdifice` 仍返回下方桌子；`GetMaxItemsAllowedInCell` 取桌子的 `maxItemsInCell`（默认 1，与桌布原设定一致）。
+  - 手动直放物品可能绕过桌布的 `Accepts`（自动搬运仍走 `SlotGroupParentAt` → 桌布 `Accepts`）。
+  - 同格点击优先选中桌布；需拆桌布后才能选中桌子。
+  - 拆掉桌子后桌布留在地上继续工作；拆掉桌布后桌子保留。
+  - `terrainAffordanceNeeded=null` 后水面也能放；如需排除水面需另加轻量 `PlaceWorker`（未实施）。
+- 状态：基类三字段已落盘，1.6/1.7 双版本编译 0 错误；待游戏内验证「桌上不拆桌、沙地/岩石/水面可放、视觉覆盖、存储/进食/右键、拆装与旧档」。
 
 ---
 
-*本文档记录截至 2026-12-07 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）与 v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）已实现、双版本编译通过，待游戏内验证。*
+*本文档记录截至 2026-12-08 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）、v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）与 v2.2（`isEdifice=false` + `clearBuildingArea=false` + `terrainAffordanceNeeded=null`，可铺桌面、可放任意地形，诊断补丁已删）已实现、双版本编译通过，待游戏内验证。*

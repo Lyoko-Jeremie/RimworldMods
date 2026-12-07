@@ -3,8 +3,8 @@
 
     <!--
         美食桌布共用基类：abstract，不出现在建筑菜单，也不参与存档。
-        所有尺寸变体只覆盖 defName / label / size / graphicData / statBases / costList，
-        其余公共字段（thingClass、surfaceType=Eat、可旋转、tickerType 等）在这里统一维护。
+        所有尺寸变体只覆盖 defName / label / size / graphicData(texPath、drawSize) / uiIconPath，
+        其余公共字段（thingClass、surfaceType=Eat、可旋转、tickerType、建筑属性、statBases、costList 等）在这里统一维护。
     -->
     <ThingDef Name="OT_Doraemon_FoodTableclothBase" ParentName="BuildingBase" Abstract="True">
         <label>food tablecloth</label>
@@ -31,199 +31,124 @@
 
         <!-- 每 tick 对账补货，必须 Normal -->
         <tickerType>Normal</tickerType>
-        <terrainAffordanceNeeded>Light</terrainAffordanceNeeded>
+        <!-- 可放在桌子等建筑上：BlocksConstruction 在 clearBuildingArea=false 时不再把脚下建筑当阻挡物 -->
+        <clearBuildingArea>false</clearBuildingArea>
+        <!-- 任意地形：CanBuildOnTerrain 对 terrainAffordanceNeeded==null 直接跳过地形检查 -->
+        <terrainAffordanceNeeded IsNull="True" />
         <constructEffect>ConstructMetal</constructEffect>
         <repairEffect>Repair</repairEffect>
         <rotatable>true</rotatable>
+
+        <building>
+            <!-- 非 edifice：允许叠放在原版桌子等建筑上，SpawningWipes 不会把桌子当 edifice 处理 -->
+            <isEdifice>false</isEdifice>
+            <!-- 每格一叠满堆；所有尺寸变体一致 -->
+            <maxItemsInCell>1</maxItemsInCell>
+            <!-- 桌上食物不因室外环境老化 -->
+            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
+        </building>
+
+        <!-- 所有变体共用 Graphic_Single，只覆盖 texPath/drawSize -->
+        <graphicData>
+            <graphicClass>Graphic_Single</graphicClass>
+        </graphicData>
+
+        <!-- 所有变体均不可燃，只覆盖与尺寸相关的属性 -->
+        <statBases>
+            <Flammability>0</Flammability>
+            <Mass>1</Mass>
+            <MaxHitPoints>9999</MaxHitPoints>
+            <Beauty>99</Beauty>
+            <WorkToBuild>1</WorkToBuild>
+        </statBases>
+
+        <costList>
+            <Steel>1</Steel>
+        </costList>
     </ThingDef>
 
     <!-- 3x3（原有尺寸，defName 保持不变以兼容旧存档） -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth</defName>
+        <defName>OT_Doraemon_FoodTablecloth_3x3_</defName>
         <label>food tablecloth (3x3)</label>
         <size>(3,3)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x1</texPath>
             <drawSize>(3,3)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>20</Mass>
-            <MaxHitPoints>300</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>20</Beauty>
-            <WorkToBuild>4000</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>150</Steel>
-            <Cloth>100</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x1</uiIconPath>
     </ThingDef>
 
     <!-- 1x1 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_1x1</defName>
+        <defName>OT_Doraemon_FoodTablecloth_1x1_</defName>
         <label>food tablecloth (1x1)</label>
         <size>(1,1)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x1</texPath>
             <drawSize>(1,1)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>3</Mass>
-            <MaxHitPoints>40</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>3</Beauty>
-            <WorkToBuild>500</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>17</Steel>
-            <Cloth>11</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x1</uiIconPath>
     </ThingDef>
 
     <!-- 1x2 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_1x2</defName>
+        <defName>OT_Doraemon_FoodTablecloth_1x2_</defName>
         <label>food tablecloth (1x2)</label>
-        <size>(1,2)</size>
+        <size>(2,1)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
-            <drawSize>(1,2)</drawSize>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x2</texPath>
+            <drawSize>(2,1)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>5</Mass>
-            <MaxHitPoints>70</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>5</Beauty>
-            <WorkToBuild>900</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>34</Steel>
-            <Cloth>22</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x2</uiIconPath>
     </ThingDef>
 
     <!-- 1x3 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_1x3</defName>
+        <defName>OT_Doraemon_FoodTablecloth_1x3_</defName>
         <label>food tablecloth (1x3)</label>
-        <size>(1,3)</size>
+        <size>(3,1)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
-            <drawSize>(1,3)</drawSize>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x3</texPath>
+            <drawSize>(3,1)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>7</Mass>
-            <MaxHitPoints>100</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>7</Beauty>
-            <WorkToBuild>1400</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>50</Steel>
-            <Cloth>34</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x3</uiIconPath>
     </ThingDef>
 
     <!-- 2x2 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_2x2</defName>
+        <defName>OT_Doraemon_FoodTablecloth_2x2_</defName>
         <label>food tablecloth (2x2)</label>
         <size>(2,2)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x1</texPath>
             <drawSize>(2,2)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>9</Mass>
-            <MaxHitPoints>140</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>9</Beauty>
-            <WorkToBuild>1800</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>67</Steel>
-            <Cloth>45</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x1</uiIconPath>
     </ThingDef>
 
     <!-- 2x3 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_2x3</defName>
+        <defName>OT_Doraemon_FoodTablecloth_2x3_</defName>
         <label>food tablecloth (2x3)</label>
-        <size>(2,3)</size>
+        <size>(3,2)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
-            <drawSize>(2,3)</drawSize>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_2x3</texPath>
+            <drawSize>(3,2)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>14</Mass>
-            <MaxHitPoints>200</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>14</Beauty>
-            <WorkToBuild>2700</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>100</Steel>
-            <Cloth>67</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_2x3</uiIconPath>
     </ThingDef>
 
     <!-- 5x5 -->
     <ThingDef ParentName="OT_Doraemon_FoodTableclothBase">
-        <defName>OT_Doraemon_FoodTablecloth_5x5</defName>
+        <defName>OT_Doraemon_FoodTablecloth_5x5_</defName>
         <label>food tablecloth (5x5)</label>
         <size>(5,5)</size>
         <graphicData>
-            <texPath>Things/Building/Doraemon/FoodTablecloth</texPath>
-            <graphicClass>Graphic_Single</graphicClass>
+            <texPath>Things/Building/Doraemon/FoodTablecloth_1x1</texPath>
             <drawSize>(5,5)</drawSize>
         </graphicData>
-        <statBases>
-            <Mass>56</Mass>
-            <MaxHitPoints>840</MaxHitPoints>
-            <Flammability>0</Flammability>
-            <Beauty>56</Beauty>
-            <WorkToBuild>11100</WorkToBuild>
-        </statBases>
-        <costList>
-            <Steel>417</Steel>
-            <Cloth>278</Cloth>
-        </costList>
-        <building>
-            <maxItemsInCell>1</maxItemsInCell>
-            <preventDeteriorationOnTop>true</preventDeteriorationOnTop>
-        </building>
+        <uiIconPath>Things/Building/Doraemon/FoodTablecloth_1x1</uiIconPath>
     </ThingDef>
 
 </Defs>
