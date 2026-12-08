@@ -183,6 +183,14 @@
         <costList>
         </costList>
         <apparel>
+            <!-- 年龄过滤：ApparelProperties.developmentalStageFilter 默认只有 Adult（ApparelProperties.cs:58/60），
+                 不写这一行婴儿（Baby）会被 EquipmentUtility.CanEquip 直接拒绝。
+                 必须同时包含 Child 与 Adult：3 岁成长到 Child、18 岁成长到 Adult 时，
+                 LifeStageWorker_HumanlikeChild / _HumanlikeAdult 会把不匹配阶段的装备自动脱下。
+                 婴儿常驻倒地（HumanlikeBaby 的 alwaysDowned=true），不能自己执行穿戴作业，
+                 需要由成人「强制目标穿戴」代为穿上，这是原版语义，不是本 Def 的问题。 -->
+            <developmentalStageFilter>Baby, Child, Adult</developmentalStageFilter>
+
             <!-- 生成期开关（只影响原版的「免费补偿发放」逻辑，不影响玩家获得、穿戴与任何属性）：
                  PawnApparelGenerator.AddFreeWarmthAsNeeded / AddFreeVacuumResistanceAsNeeded /
                  AddFreeToxicEnvironmentResistanceAsNeeded 这三条路径会绕过 kindDef.apparelMoney、apparelTags
