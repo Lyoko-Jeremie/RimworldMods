@@ -930,7 +930,9 @@ namespace OuterrealmTechRobot
                         canTargetLocations = false,
                         validator = target =>
                         {
-                            if (target.Thing is Pawn p && p.RaceProps.Humanlike && !p.Dead &&
+                            // 不限制 Humanlike：非致命模式也会制服动物等非人类 Pawn，
+                            // 解除时同样需要能选中它们。
+                            if (target.Thing is Pawn p && !p.Dead &&
                                 NonLethalSubdueUtility.IsSubdued(p))
                             {
                                 return Pawn.Position.DistanceToSquared(p.Position) <= 50f * 50f;
