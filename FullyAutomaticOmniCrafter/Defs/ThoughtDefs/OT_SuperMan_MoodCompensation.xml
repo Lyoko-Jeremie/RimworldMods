@@ -17,6 +17,8 @@
             <li>OmniEnergyDefenseField_Protect</li>
             <li>OmniBiosphere_Protect</li>
         </requiredHediffs>
+        <!-- ThoughtDef 默认只含 Child|Adult，必须显式放开 Baby，否则婴儿不会创建该思绪。 -->
+        <developmentalStageFilter>Baby, Child, Adult</developmentalStageFilter>
         <!-- 远行队中 Pawn.Spawned 为 false；设为 true 后随行/远行队也能正常获得补偿。 -->
         <validWhileDespawned>true</validWhileDespawned>
         <!-- 固定使用正面图标：补偿值为 0 时 Thought.Icon 默认会选负面图标，这里避免显示成红色。 -->
