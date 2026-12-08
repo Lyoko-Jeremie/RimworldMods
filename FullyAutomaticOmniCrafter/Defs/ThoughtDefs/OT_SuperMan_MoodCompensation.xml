@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<Defs>
+
+    <!--
+        超人专用动态心情补偿。
+        是否获得该思绪由 requiredHediffs（OR 判定）控制；
+        具体数值由 Thought_SuperManMoodCompensation.MoodOffset 动态计算：
+        n = -Σ min(0, MoodOffset)，每 RareTick 重算一次。
+    -->
+    <ThoughtDef>
+        <defName>OT_SuperMan_MoodCompensation</defName>
+        <workerClass>FullyAutomaticOmniCrafter.ThoughtWorker_SuperManMoodCompensation</workerClass>
+        <thoughtClass>FullyAutomaticOmniCrafter.Thought_SuperManMoodCompensation</thoughtClass>
+        <requiredHediffs>
+            <li>StatusAllocationTerminal_SuperMan</li>
+            <li>OmniForceFieldDome_Protect</li>
+            <li>OmniEnergyDefenseField_Protect</li>
+            <li>OmniBiosphere_Protect</li>
+        </requiredHediffs>
+        <!-- 远行队中 Pawn.Spawned 为 false；设为 true 后随行/远行队也能正常获得补偿。 -->
+        <validWhileDespawned>true</validWhileDespawned>
+        <!-- 固定使用正面图标：补偿值为 0 时 Thought.Icon 默认会选负面图标，这里避免显示成红色。 -->
+        <icon>Things/Mote/ThoughtSymbol/GenericGood</icon>
+        <stages>
+            <li>
+                <label>Outerrealm Equilibrium</label>
+                <description>Outerrealm equilibrium offsets the mood impact of every negative thought.</description>
+                <baseMoodEffect>0</baseMoodEffect>
+            </li>
+        </stages>
+    </ThoughtDef>
+
+</Defs>

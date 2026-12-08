@@ -582,6 +582,7 @@
     <Compile Include="Properties\AssemblyInfo.cs" />
     <Compile Include="Patch_ShortCircuitUtility.cs" />
     <Compile Include="StatusAllocationTerminal.cs" />
+    <Compile Include="Thought_SuperManMoodCompensation.cs" />
     <Compile Include="SubspaceAssetBlackhole.cs" />
     <Compile Include="VoidDeleter.cs" />
     <Compile Include="PhantomWallCombatRules.cs" />
