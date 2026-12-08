@@ -169,7 +169,8 @@
         </building>
         <comps>
             <li Class="CompProperties_Flickable" />
-            <li Class="CompProperties_Breakdownable" />
+            <!-- 本 mod 所有建筑统一禁用原版机械故障：故障会让 Operational=false，整台设施静默停工。 -->
+<!--            <li Class="CompProperties_Breakdownable"/>-->
             <!--
                 虚拟存储：内部容器按玩家设定的目标数量自动补货，物品不可见（未 Spawn、不占地图格）、
                 只出不进。原版存储 / 搬运接口由 Building_OmniWorkstation 的基类

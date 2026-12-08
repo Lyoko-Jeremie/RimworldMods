@@ -564,6 +564,66 @@ namespace FullyAutomaticOmniCrafter
             {
                 Log.Warning("[OuterrealmStorage] Failed to build phantom wall def cache: " + error);
             }
+
+            // 本 mod 的所有建筑都不允许出现原版机械故障（BrokenDown）。
+            // Def 里已逐个移除 CompProperties_Breakdownable，这里再按本 mod 的
+            // ModContentPack 兜底剥离一次，防止以后新增 Def 漏删，导致建筑随机故障并
+            // 让工作站等设施因 Operational=false 静默停工。
+            try
+            {
+                StripBreakdownableFromOwnDefs();
+            }
+            catch (System.Exception error)
+            {
+                Log.Warning("[OuterrealmStorage] Failed to strip Breakdownable comps: " + error);
+            }
+        }
+
+        /// <summary>
+        /// 从本 mod 的所有 ThingDef 中移除原版机械故障组件（CompProperties_Breakdownable）。
+        /// 只在启动时执行一次，直接改写本 mod 自己 def 的 comps 列表：
+        /// · 不改动原版或其它 mod 的 def，兼容第三方；
+        /// · CompBreakdownable 不存在时 Thing.IsBrokenDown() 恒为 false，
+        ///   旧存档中已故障的实例重新载入后会自动恢复，不会卡死；
+        /// · 新生成的 Thing 也不会再挂载该组件。
+        /// </summary>
+        private static void StripBreakdownableFromOwnDefs()
+        {
+            Verse.ModContentPack pack = OmniCrafterMod.Instance?.Content;
+            if (pack == null)
+            {
+                Log.Warning("[OuterrealmStorage] Mod content pack unavailable, skip stripping Breakdownable comps.");
+                return;
+            }
+
+            int strippedDefCount = 0;
+            System.Collections.Generic.List<Verse.ThingDef> defs =
+                Verse.DefDatabase<Verse.ThingDef>.AllDefsListForReading;
+            for (int i = 0; i < defs.Count; i++)
+            {
+                Verse.ThingDef def = defs[i];
+                // 只处理本 mod 自己的 def，绝不碰原版与其它 mod
+                if (def == null || def.modContentPack != pack || def.comps == null) continue;
+
+                System.Collections.Generic.List<Verse.CompProperties> comps = def.comps;
+                bool stripped = false;
+                // 倒序遍历边查边删，避免额外分配
+                for (int j = comps.Count - 1; j >= 0; j--)
+                {
+                    if (comps[j] is RimWorld.CompProperties_Breakdownable)
+                    {
+                        comps.RemoveAt(j);
+                        stripped = true;
+                    }
+                }
+
+                if (!stripped) continue;
+                strippedDefCount++;
+                Log.Message("[OuterrealmStorage] Removed Breakdownable comp from def: " + def.defName);
+            }
+
+            if (strippedDefCount > 0)
+                Log.Message("[OuterrealmStorage] Stripped Breakdownable comps from " + strippedDefCount + " def(s).");
         }
 
         /// <summary>
