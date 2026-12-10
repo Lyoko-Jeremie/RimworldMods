@@ -313,24 +313,28 @@ namespace FullyAutomaticOmniCrafter
 
             if (def.scanThings)
             {
-                IEnumerable<Thing> things = null;
+                List<Thing> things = null;
                 try
                 {
-                    things = scanner.PotentialWorkThingsGlobal(probe);
-                    if (things == null)
+                    IEnumerable<Thing> source = scanner.PotentialWorkThingsGlobal(probe);
+                    if (source == null)
                     {
                         ThingRequest request = scanner.PotentialWorkThingRequest;
                         // 原版 JobGiver_Work 在 scanThings 时会直接向 lister 查询；未定义请求会抛异常，
                         // 这里跳过，避免把 mod 的不规范 WorkGiver 变成诊断报错。
-                        if (!request.IsUndefined) things = map.listerThings.ThingsMatching(request);
+                        if (!request.IsUndefined) source = map.listerThings.ThingsMatching(request);
                     }
+                    // 第三方 PotentialWorkThingsGlobal 常是惰性迭代器（yield return）。必须在同一 tick
+                    // 内实体化：跨 tick 继续 MoveNext 会撞上主线程在 tick 之间对集合的修改，抛
+                    // "Collection was modified; enumeration operation may not execute"。
+                    if (source != null) things = new List<Thing>(source);
                 }
                 catch (Exception error)
                 {
                     Log.ErrorOnce("[OmniWorkDiagnostics] PotentialWorkThingsGlobal failed for " + def.defName + ": " + error, 197403305);
                 }
 
-                if (things != null)
+                if (things != null && things.Count > 0)
                 {
                     thingCursor = things.GetEnumerator();
                     hasWork = true;
@@ -339,17 +343,19 @@ namespace FullyAutomaticOmniCrafter
 
             if (def.scanCells && !hasWork)
             {
-                IEnumerable<IntVec3> cells = null;
+                List<IntVec3> cells = null;
                 try
                 {
-                    cells = scanner.PotentialWorkCellsGlobal(probe);
+                    IEnumerable<IntVec3> source = scanner.PotentialWorkCellsGlobal(probe);
+                    // 同上：惰性迭代器必须在同一 tick 内枚举完，不能跨 tick 持有枚举器。
+                    if (source != null) cells = new List<IntVec3>(source);
                 }
                 catch (Exception error)
                 {
                     Log.ErrorOnce("[OmniWorkDiagnostics] PotentialWorkCellsGlobal failed for " + def.defName + ": " + error, 197403306);
                 }
 
-                if (cells != null)
+                if (cells != null && cells.Count > 0)
                 {
                     cellCursor = cells.GetEnumerator();
                     hasWork = true;
