@@ -667,3 +667,20 @@ public bool Operational => Spawned && automationEnabled;
 6. 分帧、截断、性能采样；
 7. i18n、csproj、双版本编译；
 8. 单独提交 bug 修复（方案 A 或 B）与诊断工具，避免混在一个提交里。
+
+---
+
+## 17. 实现记录（2026-12-10）
+
+已按本文第 16 节交付，双版本编译通过。与设计稿的差异如下（均已在代码注释中说明）：
+
+1. **文件合并**：覆盖层 `OmniWorkDiagnosticsOverlay` 没有单独成文件，与诊断会话 `OmniWorkDiagnostics` 同放在 `OmniWorkDiagnostics.cs`；类本身仍独立实现 `ICellBoolGiver`。窗口在 `Window_OmniWorkDiagnostics.cs`。
+2. **探针出生点**：用 `CellFinder.StandableCellNear(station.Position, map, 3f)` 找附近可站立格，找不到才退回工作站格；避免工作站为 Impassable 时把探针生成在不可站立格上。
+3. **OnGUI 阶段不生成/销毁 Pawn**：`BeginScan()` 可由面板按钮或 Gizmo 在 GUI 阶段触发，因此它只重置状态，探针生成交给随后的 `MapComponentTick`；`Stop()`（窗口关闭同样发生在 GUI 阶段）只置 `active=false`，探针销毁推迟到下一 tick。`MapRemoved` 是唯一允许当场销毁的路径。
+4. **探针失败超时**：探针连续 10 秒无法生成时结束本轮空扫描（面板显示“没有可做的工作”），并写 `Log.ErrorOnce`，避免面板永远停在“扫描中”。
+5. **探针健康检查**：`EnsureProbe` 同时检查 `Destroyed/Dead/Downed/Spawned/Map`；探针若因第三方补丁仍发生需求衰减而倒地，会在下一 tick 重建。
+6. **覆盖层关闭**：`UpdateOverlay` 在会话 inactive 时把 `overlay.Enabled` 置 false 并触发 `SetDirty`，关闭面板后不会残留旧的逐格高亮。
+7. **扫描预算与上限**：每 tick 1ms；单轮结果上限 20000 条，超出置 `RowsTruncated` 并在面板底部提示。
+
+新增 i18n key：`OmniWorkstation_DiagnosticsOpen/OpenDesc/Title/Refresh/Overlay/OverlayOn/OverlayOff/Scanning/Summary/NoWork/NoStation/OutOfRange/FilterDisabled/NoCoverage/Reserved/Unreachable/Truncated`，中英文均已补齐。
+

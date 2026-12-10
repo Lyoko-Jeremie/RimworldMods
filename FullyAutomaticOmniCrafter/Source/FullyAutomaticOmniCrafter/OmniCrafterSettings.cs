@@ -193,6 +193,12 @@ namespace FullyAutomaticOmniCrafter
             Scribe_Values.Look(ref omniWorkJournalWidth, "omniWorkJournalWidth", -1f);
             Scribe_Values.Look(ref omniWorkJournalHeight, "omniWorkJournalHeight", -1f);
 
+            // ── 万能工作站工作诊断面板 ──
+            Scribe_Values.Look(ref omniWorkDiagnosticsX, "omniWorkDiagnosticsX", -1f);
+            Scribe_Values.Look(ref omniWorkDiagnosticsY, "omniWorkDiagnosticsY", -1f);
+            Scribe_Values.Look(ref omniWorkDiagnosticsWidth, "omniWorkDiagnosticsWidth", -1f);
+            Scribe_Values.Look(ref omniWorkDiagnosticsHeight, "omniWorkDiagnosticsHeight", -1f);
+
             // ── 非工作型任务拦截（默认开启） ──
             Scribe_Values.Look(ref rejectNonWorkProxyJobs, "rejectNonWorkProxyJobs", true);
         }
@@ -210,6 +216,14 @@ namespace FullyAutomaticOmniCrafter
         /// <summary>任务日志窗口尺寸；小于等于 0 表示使用默认尺寸。</summary>
         public float omniWorkJournalWidth = -1f;
         public float omniWorkJournalHeight = -1f;
+
+        // ─── 万能工作站工作诊断面板 ────────────────────────────────────────
+        /// <summary>工作诊断面板左上角锚点（逻辑屏幕坐标）；小于 0 表示使用默认位置。</summary>
+        public float omniWorkDiagnosticsX = -1f;
+        public float omniWorkDiagnosticsY = -1f;
+        /// <summary>工作诊断面板尺寸；小于等于 0 表示使用默认尺寸。</summary>
+        public float omniWorkDiagnosticsWidth = -1f;
+        public float omniWorkDiagnosticsHeight = -1f;
 
         /// <summary>
         /// 代理是否拒绝第三方 ThinkNode 派发的非工作型任务（默认开启）。

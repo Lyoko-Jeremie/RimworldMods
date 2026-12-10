@@ -508,6 +508,8 @@
     <Compile Include="Patch_OmniWorkFailure.cs" />
     <Compile Include="Patch_OmniWorkIngredientSearch.cs" />
     <Compile Include="OmniWorkJournal.cs" />
+    <Compile Include="OmniWorkDiagnostics.cs" />
+    <Compile Include="Window_OmniWorkDiagnostics.cs" />
     <Compile Include="Window_OmniWorkJournal.cs" />
     <Compile Include="OmniWorkstationMonitor.cs" />
     <Compile Include="OmniForceFieldDome.cs" />

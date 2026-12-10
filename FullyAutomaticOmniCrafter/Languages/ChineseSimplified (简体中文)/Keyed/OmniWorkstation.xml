@@ -132,6 +132,23 @@
     <OmniWorkstation_StatusArea>工作范围：区域“{0}”</OmniWorkstation_StatusArea>
     <OmniWorkstation_StatusAreaEmpty>工作范围：区域（空）</OmniWorkstation_StatusAreaEmpty>
     <OmniWorkstation_StatusWholeMap>工作范围：全图</OmniWorkstation_StatusWholeMap>
+    <OmniWorkstation_DiagnosticsOpen>工作诊断</OmniWorkstation_DiagnosticsOpen>
+    <OmniWorkstation_DiagnosticsOpenDesc>打开工作诊断面板：列出当前地图上全部可做的工作，并可用覆盖层与箭头定位。</OmniWorkstation_DiagnosticsOpenDesc>
+    <OmniWorkstation_DiagnosticsTitle>工作诊断</OmniWorkstation_DiagnosticsTitle>
+    <OmniWorkstation_DiagnosticsRefresh>立即重扫</OmniWorkstation_DiagnosticsRefresh>
+    <OmniWorkstation_DiagnosticsOverlay>覆盖层：{0}</OmniWorkstation_DiagnosticsOverlay>
+    <OmniWorkstation_DiagnosticsOverlayOn>开</OmniWorkstation_DiagnosticsOverlayOn>
+    <OmniWorkstation_DiagnosticsOverlayOff>关</OmniWorkstation_DiagnosticsOverlayOff>
+    <OmniWorkstation_DiagnosticsScanning>正在扫描…（已有 {0} 条）</OmniWorkstation_DiagnosticsScanning>
+    <OmniWorkstation_DiagnosticsSummary>共 {0} 条 · 上次扫描 {1} ms · {2} 秒后重扫</OmniWorkstation_DiagnosticsSummary>
+    <OmniWorkstation_DiagnosticsNoWork>当前地图没有可做的工作。</OmniWorkstation_DiagnosticsNoWork>
+    <OmniWorkstation_DiagnosticsNoStation>找不到工作站。</OmniWorkstation_DiagnosticsNoStation>
+    <OmniWorkstation_DiagnosticsOutOfRange>范围外</OmniWorkstation_DiagnosticsOutOfRange>
+    <OmniWorkstation_DiagnosticsFilterDisabled>筛选关闭</OmniWorkstation_DiagnosticsFilterDisabled>
+    <OmniWorkstation_DiagnosticsNoCoverage>无工作站覆盖</OmniWorkstation_DiagnosticsNoCoverage>
+    <OmniWorkstation_DiagnosticsReserved>已预约</OmniWorkstation_DiagnosticsReserved>
+    <OmniWorkstation_DiagnosticsUnreachable>不可达</OmniWorkstation_DiagnosticsUnreachable>
+    <OmniWorkstation_DiagnosticsTruncated>结果已截断（超过 20000 条）</OmniWorkstation_DiagnosticsTruncated>
     <OmniWorkstation_JournalOpen>任务日志</OmniWorkstation_JournalOpen>
     <OmniWorkstation_JournalOpenDesc>打开工作代理任务日志：每接到一个任务记录一条，用于判断是否存在异常任务循环派发。</OmniWorkstation_JournalOpenDesc>
     <OmniWorkstation_JournalTitle>工作代理任务日志</OmniWorkstation_JournalTitle>

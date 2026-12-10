@@ -483,6 +483,15 @@ namespace FullyAutomaticOmniCrafter
                 action = () => Find.WindowStack.Add(new Window_OmniWorkJournal())
             };
 
+            // 工作诊断：列出当前地图上全部可做的工作（不受代理范围/筛选/可达性限制）。
+            yield return new Command_Action
+            {
+                defaultLabel = "OmniWorkstation_DiagnosticsOpen".Translate(),
+                defaultDesc = "OmniWorkstation_DiagnosticsOpenDesc".Translate(),
+                icon = TexButton.Search,
+                action = () => Find.WindowStack.Add(new Window_OmniWorkDiagnostics(this))
+            };
+
             // 工作范围只保留「选择工作区域」与「工作半径」两个按钮：
             // 选择菜单同时承担模式切换（全图 / 圆形（无区域）/ 具体区域）。
             Command_Action selectAreaCommand = new Command_Action
@@ -1754,10 +1763,75 @@ namespace FullyAutomaticOmniCrafter
 
         internal readonly OmniWorkFailureCache WorkFailures = new OmniWorkFailureCache();
 
+        // 工作诊断会话：同一时刻至多一个窗口使用；窗口关闭后保留实例但 active=false。
+        private OmniWorkDiagnostics diagnostics;
+        private OmniWorkDiagnosticsOverlay diagnosticsOverlay;
+
         private readonly List<Building_OmniWorkstation> stations =
             new List<Building_OmniWorkstation>();
         private readonly Dictionary<Building_OmniWorkstation, StationRuntime> stationStates =
             new Dictionary<Building_OmniWorkstation, StationRuntime>();
+
+        /// <summary>
+        /// 诊断探针：用原版代理的 kindDef 生成，但不登记进 GameComponent_OmniWorkProxyRegistry，
+        /// 因此不占代理上限、不进代理池、调度器完全感知不到它。探针只用来调用原版 WorkGiver 的
+        /// ShouldSkip / Potential* / HasJobOn*；它被冻结 Tick 并移出 MapPawns 列表，不会争用工作。
+        /// 关闭面板时由诊断会话销毁；若玩家在面板打开时存档，读档后会被代理注册表当作普通代理收养
+        ///（用户已确认接受这一行为）。
+        /// </summary>
+        internal Pawn CreateDiagnosticsProbe(Building_OmniWorkstation station)
+        {
+            if (station == null || !station.Spawned || station.Map != map
+                || OmniWorkstationDefOf.FAOC_OmniWorkProxy == null)
+                return null;
+
+            try
+            {
+                Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                    OmniWorkstationDefOf.FAOC_OmniWorkProxy, Faction.OfPlayer,
+                    canGeneratePawnRelations: false,
+                    colonistRelationChanceFactor: 0f,
+                    relationWithExtraPawnChanceFactor: 0f));
+                PrepareProxy(pawn);
+                // 探针落在工作站附近的可站立格；找不到时退回工作站格（pawn 可站在 edifice 上）。
+                IntVec3 cell = CellFinder.StandableCellNear(station.Position, map, 3f);
+                if (!cell.IsValid) cell = station.Position;
+                GenSpawn.Spawn(pawn, cell, map, Rot4.South, WipeMode.Vanish);
+                // Spawn 后才注册进 MapPawns，再执行一次 PrepareProxy 把它移出列表并清掉 AI 状态。
+                PrepareProxy(pawn);
+                pawn.mindState.Active = false;
+                return pawn;
+            }
+            catch (Exception error)
+            {
+                Log.ErrorOnce("[OmniWorkDiagnostics] Failed to create diagnostics probe: " + error, 197403309);
+                return null;
+            }
+        }
+
+        internal OmniWorkDiagnostics GetOrCreateDiagnostics(Building_OmniWorkstation station)
+        {
+            if (diagnostics != null && diagnostics.IsStationValid() && diagnostics.Station == station)
+                return diagnostics;
+
+            diagnostics?.Dispose();
+            diagnostics = new OmniWorkDiagnostics(this, station);
+            diagnosticsOverlay = new OmniWorkDiagnosticsOverlay(diagnostics, map.Size.x, map.Size.z);
+            return diagnostics;
+        }
+
+        /// <summary>该格是否至少被一台已开启的工作站覆盖（诊断标记用，不拦截）。</summary>
+        internal bool HasOperationalStationCovering(IntVec3 cell)
+        {
+            for (int i = 0; i < stations.Count; i++)
+            {
+                Building_OmniWorkstation station = stations[i];
+                if (station != null && !station.Destroyed && station.Spawned
+                    && station.Operational && station.Covers(cell))
+                    return true;
+            }
+            return false;
+        }
 
         /// <summary>
         /// 本池是否有任一台工作站允许代理跨图 / 跨层工作（并集语义，与入口覆盖判定一致）。
@@ -2422,6 +2496,9 @@ namespace FullyAutomaticOmniCrafter
                 }
             }
             sleepingProxies.ClearAndDestroyContents();
+            diagnostics?.Dispose();
+            diagnostics = null;
+            diagnosticsOverlay = null;
             proxies.Clear();
             stations.Clear();
             stationStates.Clear();
@@ -2432,11 +2509,20 @@ namespace FullyAutomaticOmniCrafter
         {
             base.MapComponentOnGUI();
             OmniWorkstationMonitor.Draw(this);
+            diagnostics?.OnGUI();
+        }
+
+        public override void MapComponentUpdate()
+        {
+            base.MapComponentUpdate();
+            if (diagnostics != null && diagnosticsOverlay != null)
+                diagnostics.UpdateOverlay(diagnosticsOverlay);
         }
 
         public override void MapComponentTick()
         {
             base.MapComponentTick();
+            diagnostics?.Tick();
             if (!proxiesRecovered) RecoverExistingThings();
 
             if (rebuildProxiesRequested)
