@@ -66,6 +66,11 @@ namespace FullyAutomaticOmniCrafter
             if (diagnostics != null)
             {
                 diagnostics.OverlayEnabled = true;
+                OmniCrafterSettings settings = OmniCrafterMod.Settings;
+                int interval = settings != null ? settings.omniWorkDiagnosticsScanInterval : 600;
+                if (System.Array.IndexOf(OmniWorkDiagnostics.RescanIntervalOptions, interval) < 0)
+                    interval = 600;
+                diagnostics.SetRescanInterval(interval);
                 diagnostics.BeginScan();
             }
         }
@@ -161,6 +166,24 @@ namespace FullyAutomaticOmniCrafter
 
             y += 32f;
 
+            // 第二行：自动重扫间隔切换（1s / 3s / 5s / 10s）。
+            Widgets.Label(new Rect(0f, y, 96f, 26f), "OmniWorkstation_DiagnosticsInterval".Translate());
+            float intervalX = 100f;
+            int[] intervalOptions = OmniWorkDiagnostics.RescanIntervalOptions;
+            for (int i = 0; i < intervalOptions.Length; i++)
+            {
+                int ticks = intervalOptions[i];
+                Rect intervalRect = new Rect(intervalX, y, 52f, 26f);
+                if (diagnostics.RescanIntervalTicks == ticks)
+                    Widgets.DrawHighlightSelected(intervalRect);
+                string intervalLabel = "OmniWorkstation_DiagnosticsSeconds".Translate(ticks / 60);
+                if (Widgets.ButtonText(intervalRect, intervalLabel))
+                    SelectInterval(ticks);
+                intervalX += 56f;
+            }
+
+            y += 32f;
+
             if (rows.Count == 0)
             {
                 Widgets.Label(new Rect(0f, y, inRect.width, 24f),
@@ -223,6 +246,19 @@ namespace FullyAutomaticOmniCrafter
             lastSavedRect = clamped;
             rectDirty = false;
 
+            if (OmniCrafterMod.Instance != null)
+                OmniCrafterMod.Instance.WriteSettings();
+        }
+
+        /// <summary>切换重扫间隔并持久化，下次打开面板沿用。</summary>
+        private void SelectInterval(int ticks)
+        {
+            if (diagnostics == null) return;
+            diagnostics.SetRescanInterval(ticks);
+
+            OmniCrafterSettings settings = OmniCrafterMod.Settings;
+            if (settings == null) return;
+            settings.omniWorkDiagnosticsScanInterval = ticks;
             if (OmniCrafterMod.Instance != null)
                 OmniCrafterMod.Instance.WriteSettings();
         }

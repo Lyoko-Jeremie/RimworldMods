@@ -141,6 +141,8 @@
     <OmniWorkstation_DiagnosticsOverlayOff>Off</OmniWorkstation_DiagnosticsOverlayOff>
     <OmniWorkstation_DiagnosticsScanning>Scanning… ({0} entries so far)</OmniWorkstation_DiagnosticsScanning>
     <OmniWorkstation_DiagnosticsSummary>{0} entries · last scan {1} ms · rescan in {2} s</OmniWorkstation_DiagnosticsSummary>
+    <OmniWorkstation_DiagnosticsInterval>Rescan interval</OmniWorkstation_DiagnosticsInterval>
+    <OmniWorkstation_DiagnosticsSeconds>{0}s</OmniWorkstation_DiagnosticsSeconds>
     <OmniWorkstation_DiagnosticsNoWork>No doable work on this map.</OmniWorkstation_DiagnosticsNoWork>
     <OmniWorkstation_DiagnosticsNoStation>Workstation not found.</OmniWorkstation_DiagnosticsNoStation>
     <OmniWorkstation_DiagnosticsOutOfRange>Out of range</OmniWorkstation_DiagnosticsOutOfRange>

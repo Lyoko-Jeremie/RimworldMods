@@ -198,6 +198,7 @@ namespace FullyAutomaticOmniCrafter
             Scribe_Values.Look(ref omniWorkDiagnosticsY, "omniWorkDiagnosticsY", -1f);
             Scribe_Values.Look(ref omniWorkDiagnosticsWidth, "omniWorkDiagnosticsWidth", -1f);
             Scribe_Values.Look(ref omniWorkDiagnosticsHeight, "omniWorkDiagnosticsHeight", -1f);
+            Scribe_Values.Look(ref omniWorkDiagnosticsScanInterval, "omniWorkDiagnosticsScanInterval", 600);
 
             // ── 非工作型任务拦截（默认开启） ──
             Scribe_Values.Look(ref rejectNonWorkProxyJobs, "rejectNonWorkProxyJobs", true);
@@ -224,6 +225,8 @@ namespace FullyAutomaticOmniCrafter
         /// <summary>工作诊断面板尺寸；小于等于 0 表示使用默认尺寸。</summary>
         public float omniWorkDiagnosticsWidth = -1f;
         public float omniWorkDiagnosticsHeight = -1f;
+        /// <summary>工作诊断自动重扫间隔（tick），可选 60/180/300/600。</summary>
+        public int omniWorkDiagnosticsScanInterval = 600;
 
         /// <summary>
         /// 代理是否拒绝第三方 ThinkNode 派发的非工作型任务（默认开启）。

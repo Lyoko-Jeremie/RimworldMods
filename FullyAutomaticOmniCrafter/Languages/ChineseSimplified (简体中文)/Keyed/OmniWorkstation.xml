@@ -141,6 +141,8 @@
     <OmniWorkstation_DiagnosticsOverlayOff>关</OmniWorkstation_DiagnosticsOverlayOff>
     <OmniWorkstation_DiagnosticsScanning>正在扫描…（已有 {0} 条）</OmniWorkstation_DiagnosticsScanning>
     <OmniWorkstation_DiagnosticsSummary>共 {0} 条 · 上次扫描 {1} ms · {2} 秒后重扫</OmniWorkstation_DiagnosticsSummary>
+    <OmniWorkstation_DiagnosticsInterval>重扫间隔</OmniWorkstation_DiagnosticsInterval>
+    <OmniWorkstation_DiagnosticsSeconds>{0}s</OmniWorkstation_DiagnosticsSeconds>
     <OmniWorkstation_DiagnosticsNoWork>当前地图没有可做的工作。</OmniWorkstation_DiagnosticsNoWork>
     <OmniWorkstation_DiagnosticsNoStation>找不到工作站。</OmniWorkstation_DiagnosticsNoStation>
     <OmniWorkstation_DiagnosticsOutOfRange>范围外</OmniWorkstation_DiagnosticsOutOfRange>

@@ -68,8 +68,14 @@ namespace FullyAutomaticOmniCrafter
         /// <summary>每 tick 扫描预算（毫秒）。单帧只做 1ms，避免大图扫全图时掉帧。</summary>
         private const int BudgetMs = 1;
 
-        /// <summary>自动重扫间隔：10 秒。</summary>
-        public const int RescanIntervalTicks = 600;
+        /// <summary>扫描超时：单轮扫描超过该 tick 数仍未完成则强制收尾，避免异常 WorkGiver 卡死会话。</summary>
+        private const int ScanTimeoutTicks = 600;
+
+        /// <summary>可选自动重扫间隔（tick）：1s / 3s / 5s / 10s。</summary>
+        public static readonly int[] RescanIntervalOptions = { 60, 180, 300, 600 };
+
+        /// <summary>当前自动重扫间隔（tick），由面板切换，默认 10 秒。</summary>
+        public int RescanIntervalTicks { get; private set; } = 600;
 
         private static List<WorkGiverDef> cachedGivers;
         private static readonly Comparison<WorkGiverDef> GiverComparison = CompareGiver;
@@ -119,6 +125,13 @@ namespace FullyAutomaticOmniCrafter
         public bool Scanning => scanning;
         public bool Ready => lastScanTick >= 0;
         public int RemainingTicks => scanning ? -1 : Mathf.Max(0, nextAutoScanTick - CurrentTick());
+
+        /// <summary>切换自动重扫间隔；切换后从当前 tick 重新计时。</summary>
+        public void SetRescanInterval(int ticks)
+        {
+            RescanIntervalTicks = ticks < 60 ? 60 : ticks;
+            nextAutoScanTick = CurrentTick() + RescanIntervalTicks;
+        }
         public int LastScanMilliseconds => lastScanMilliseconds;
         public bool RowsTruncated => rowsTruncated;
 
@@ -209,7 +222,7 @@ namespace FullyAutomaticOmniCrafter
             // 超过 10 秒仍未成功则结束本轮空扫描，避免面板永远停在“扫描中”。
             if (probe == null)
             {
-                if (now - scanStartedTick > RescanIntervalTicks) CompleteScan(now);
+                if (now - scanStartedTick > ScanTimeoutTicks) CompleteScan(now);
                 return;
             }
 
