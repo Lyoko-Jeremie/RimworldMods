@@ -83,7 +83,9 @@ namespace FullyAutomaticOmniCrafter
                 // 因此不依赖外部电网。这里刻意不检查 PowerOn —— 未接电网、电网断电、或根本没有
                 // 电力组件时，工作站都视为可用；transmitsPower 仍为 true，保留"电网节点"能力。
                 // CompFlickable 保留给玩家手动停用（CompOmniPowerGenerator 同样尊重该开关）。
-                if (!Spawned || !automationEnabled || this.IsBurning() || this.IsBrokenDown()) return false;
+                // 刻意忽略燃烧与故障：故障已由 StripBreakdownableFromOwnDefs 全局剥离，
+                // 燃烧时仍继续派发，避免整台工作站因火灾静默停工。
+                if (!Spawned || !automationEnabled) return false;
                 CompFlickable flickable = GetComp<CompFlickable>();
                 return flickable == null || flickable.SwitchIsOn;
             }
@@ -2513,9 +2515,10 @@ namespace FullyAutomaticOmniCrafter
 
                 if (!TryGetNextIdleProxy(out ProxyRecord record, deferSleep: true))
                 {
-                    // 代理池被占满属于常态，但深睡后只能等事件唤醒；同样保留固定重试周期，
-                    // 任何原因导致的停摆最多持续一个周期，代理释放后泵会自行恢复派发。
-                    stationRuntime.nextSearchTick = int.MaxValue;
+                    // 代理池被占满属于常态，但该分支没有探路在途：若把 nextSearchTick 写成
+                    // int.MaxValue，该站会永久停在单向门上（探路兜底只认 probePawn != null）。
+                    // 改用固定重试周期，代理释放或补建后泵会自行恢复派发。
+                    stationRuntime.nextSearchTick = tick + IdlePumpFallbackInterval;
                     nextPumpTick = tick + IdlePumpFallbackInterval;
                     searchState = OmniWorkSearchState.NoIdleProxy;
                     return;
@@ -2870,7 +2873,21 @@ namespace FullyAutomaticOmniCrafter
                 proxies.Add(new ProxyRecord { pawn = pawn });
                 created++;
             }
-            if (created > 0) WakePumpNow();
+            if (created > 0)
+            {
+                // 补建代理后，被 NoIdleProxy 打入深睡的站不会因 WakePumpNow 自动解锁：
+                // 逐站把「未在探路、却被 int.MaxValue 锁死」的站拉回当前 tick。
+                // 必须跳过未开启自动工作的站，避免替关闭的站重置搜索状态。
+                for (int i = 0; i < stations.Count; i++)
+                {
+                    Building_OmniWorkstation station = stations[i];
+                    if (station == null || !station.Operational) continue;
+                    StationRuntime runtime = GetOrCreateStationRuntime(station);
+                    if (!runtime.probePending && runtime.nextSearchTick == int.MaxValue)
+                        ResetStationSearchState(runtime, CurrentTick);
+                }
+                WakePumpNow();
+            }
 
             // 只回收空闲代理；正在收尾的 Job 会在下一个调度周期回收，避免吞掉携带物。
             int removed = 0;
@@ -3718,10 +3735,12 @@ namespace FullyAutomaticOmniCrafter
                 if (station == null || !station.Operational) continue;
 
                 StationRuntime runtime = GetOrCreateStationRuntime(station);
-                // 兜底解锁：探路代理已经不在池中（被第三方删除/吞掉，PutProxyToSleep 没机会执行），
-                // 该站会永久停在 int.MaxValue 单向门上。这里只按"探针已失效"精确识别，
-                // 不影响正常的探路等待（probePending）与宽限退避值。
-                if (runtime.nextSearchTick == int.MaxValue && IsDeadProbe(runtime.probePawn))
+                // 兜底解锁：探路代理已经失效（被第三方删除/吞掉，PutProxyToSleep 没机会执行），
+                // 或 nextSearchTick 已被锁死但根本没有探针在途（probePawn == null 时
+                // IsDeadProbe 返回 false，会漏掉被 NoIdleProxy 锁死的站）。
+                // 这里只按「无探针 / 探针已失效」精确识别，不影响正常的探路等待（probePending）。
+                if (runtime.nextSearchTick == int.MaxValue &&
+                    (runtime.probePawn == null || IsDeadProbe(runtime.probePawn)))
                 {
                     runtime.probePawn = null;
                     runtime.probePending = false;
