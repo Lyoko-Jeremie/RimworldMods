@@ -92,6 +92,7 @@ namespace FullyAutomaticOmniCrafter
 
         private bool scanning;
         private bool active;
+        private bool overlayDirty;
         private int scanStartedTick;
         private int lastScanTick = -1;
         private int nextAutoScanTick;
@@ -461,6 +462,8 @@ namespace FullyAutomaticOmniCrafter
             scanCellIndices = oldCells;
             scanCellIndices.Clear();
 
+            // 结果集合已换代：让覆盖层在下一次绘制时重建 mesh，否则会一直显示上一轮的格子。
+            overlayDirty = true;
             nextAutoScanTick = now + RescanIntervalTicks;
         }
 
@@ -493,6 +496,11 @@ namespace FullyAutomaticOmniCrafter
         public void UpdateOverlay(OmniWorkDiagnosticsOverlay overlay)
         {
             if (overlay == null) return;
+            if (overlayDirty)
+            {
+                overlayDirty = false;
+                overlay.Drawer.SetDirty();
+            }
             overlay.Enabled = active && OverlayEnabled;
             if (!overlay.Enabled) return;
             overlay.Drawer.MarkForDraw();
