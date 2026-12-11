@@ -1,6 +1,7 @@
-﻿using HarmonyLib;
+using HarmonyLib;
 using RimWorld;
 using System.Runtime.CompilerServices;
+using System.Text;
 using System.Threading;
 using Verse;
 using UnityEngine;
@@ -312,7 +313,12 @@ namespace FullyAutomaticOmniCrafter
                 cachedTracker.Value = map.GetComponent<OmniInterceptorTracker>();
             }
 
-            if (cachedTracker.Value == null || cachedTracker.Value.allInterceptors.Count == 0) return;
+            if (cachedTracker.Value == null || cachedTracker.Value.allInterceptors.Count == 0)
+            {
+                LogDecisionIfChanged(__instance, SkyfallerRelation.Pending, null, DecisionCode_NoShield,
+                    "跳过：地图上没有任何护盾");
+                return;
+            }
 
             // Skyfaller 同时覆盖降落和起飞动画。明确属于玩家或非敌对派系的运输物必须放行。
             SkyfallerRelation relation = GetCachedRelation(__instance);
@@ -320,17 +326,303 @@ namespace FullyAutomaticOmniCrafter
                 || relation == SkyfallerRelation.Friendly
                 || relation == SkyfallerRelation.BenignUnowned)
             {
+                LogDecisionIfChanged(__instance, relation, null, DecisionCode_RelationPass,
+                    "跳过：关系判定为 " + relation + "（非敌对，放行）");
                 return;
             }
 
             // 敌对、危险无主物和最终仍无法确认来源的物体采用保守策略拦截。
-            if (cachedTracker.Value.IsCellWithinShield(__instance.Position, out var protector))
+            if (!cachedTracker.Value.IsCellWithinShield(__instance.Position, out var protector))
             {
-                if (protector.interceptSkyfallers)
-                {
-                    RedirectOrDestroy(__instance, protector);
-                }
+                LogDecisionIfChanged(__instance, relation, null, DecisionCode_OutsideShield,
+                    "跳过：落点不在任何护盾覆盖范围内", cachedTracker.Value);
+                return;
             }
+
+            if (!protector.interceptSkyfallers)
+            {
+                LogDecisionIfChanged(__instance, relation, protector, DecisionCode_InterceptDisabled,
+                    "跳过：覆盖护盾关闭了空降物拦截（interceptSkyfallers=false）", cachedTracker.Value);
+                return;
+            }
+
+            LogDecisionIfChanged(__instance, relation, protector, DecisionCode_Intercept,
+                "拦截：满足全部条件，执行 RedirectOrDestroy");
+            RedirectOrDestroy(__instance, protector);
+        }
+
+        // ===== 空投拦截诊断日志 =====
+        // 默认开启，便于定位“为什么拦/不拦”；诊断结束后改为 false 并重新编译即可静默。
+        public static bool DiagnosticLoggingEnabled = true;
+
+        // 改为 true 会每 tick 打印一次判定（会刷屏），仅在排查落点/时序问题时临时使用。
+        private const bool DiagnosticLogEveryTick = false;
+
+        private const int DecisionCode_NoShield = 0;
+        private const int DecisionCode_RelationPass = 1;
+        private const int DecisionCode_OutsideShield = 2;
+        private const int DecisionCode_InterceptDisabled = 3;
+        private const int DecisionCode_Intercept = 4;
+
+        private sealed class SkyfallerDiagnosticState
+        {
+            public int lastSignature;
+            public bool hasLastSignature;
+        }
+
+        private static readonly ConditionalWeakTable<Skyfaller, SkyfallerDiagnosticState> diagnosticStates =
+            new ConditionalWeakTable<Skyfaller, SkyfallerDiagnosticState>();
+
+        private static SkyfallerDiagnosticState CreateDiagnosticState(Skyfaller skyfaller)
+        {
+            return new SkyfallerDiagnosticState();
+        }
+
+        /// <summary>
+        /// 只在判定结果（关系、护盾、落点）发生变化时输出一条日志，避免每 tick 刷屏。
+        /// </summary>
+        private static void LogDecisionIfChanged(
+            Skyfaller skyfaller,
+            SkyfallerRelation relation,
+            CompOmniProjectileInterceptor protector,
+            int decisionCode,
+            string decisionText,
+            OmniInterceptorTracker tracker = null)
+        {
+            if (!DiagnosticLoggingEnabled)
+            {
+                return;
+            }
+
+            int signature = (int)relation;
+            signature = signature * 397 + decisionCode;
+            signature = signature * 397 + (protector != null ? protector.parent.thingIDNumber : 0);
+            signature = signature * 397 + skyfaller.Position.x;
+            signature = signature * 397 + skyfaller.Position.z;
+
+            SkyfallerDiagnosticState state = diagnosticStates.GetValue(skyfaller, CreateDiagnosticState);
+            if (!DiagnosticLogEveryTick && state.hasLastSignature && state.lastSignature == signature)
+            {
+                return;
+            }
+            state.lastSignature = signature;
+            state.hasLastSignature = true;
+
+            StringBuilder sb = new StringBuilder(512);
+            sb.Append("[OmniSkyfallerDiag] tick=").Append(Find.TickManager.TicksGame);
+            sb.Append(" | 判定=").Append(decisionText);
+            sb.Append(" | relation=").Append(relation);
+            sb.Append(" | 空降物=").Append(DescribeSkyfaller(skyfaller));
+            sb.Append(" | 内容物=").Append(DescribeContainer(skyfaller.innerContainer));
+            sb.Append(" | 护盾=").Append(protector != null ? DescribeProtector(protector) : "无");
+            if (tracker != null)
+            {
+                sb.Append(" | 护盾清单=").Append(DescribeAllShields(tracker));
+            }
+            Log.Message(sb.ToString());
+        }
+
+        /// <summary>
+        /// 输出关系判定最终落点的依据（每次 ResolveSkyfallerRelation 调用只产生一条）。
+        /// </summary>
+        private static void TraceResolve(
+            Skyfaller skyfaller,
+            string stage,
+            SkyfallerRelation relation,
+            string detail = null)
+        {
+            if (!DiagnosticLoggingEnabled)
+            {
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder(320);
+            sb.Append("[OmniSkyfallerDiag] tick=").Append(Find.TickManager.TicksGame);
+            sb.Append(" | 关系判定=").Append(stage);
+            sb.Append(" | relation=").Append(relation);
+            sb.Append(" | 空降物=").Append(DescribeSkyfaller(skyfaller));
+            sb.Append(" | 内容物=")
+              .Append(skyfaller != null ? DescribeContainer(skyfaller.innerContainer) : "null");
+            if (!string.IsNullOrEmpty(detail))
+            {
+                sb.Append(" | 依据=").Append(detail);
+            }
+            Log.Message(sb.ToString());
+        }
+
+        private static string DescribeSkyfaller(Skyfaller skyfaller)
+        {
+            if (skyfaller == null)
+            {
+                return "null";
+            }
+
+            ThingDef def = skyfaller.def;
+            StringBuilder sb = new StringBuilder(160);
+            sb.Append(def != null ? def.defName : "null");
+            sb.Append('#').Append(skyfaller.thingIDNumber);
+            sb.Append(" \"").Append(skyfaller.LabelShort).Append('"');
+            sb.Append(" pos=").Append(skyfaller.Position);
+            sb.Append(" faction=").Append(DescribeFaction(skyfaller.Faction));
+            sb.Append(" age=").Append(skyfaller.ageTicks);
+            sb.Append(" impact=").Append(skyfaller.ticksToImpact);
+            sb.Append(" reversed=").Append(def?.skyfaller != null && def.skyfaller.reversed);
+            return sb.ToString();
+        }
+
+        private static string DescribeFaction(Faction faction)
+        {
+            if (faction == null)
+            {
+                return "null";
+            }
+
+            return faction.Name
+                + "[" + faction.def.defName
+                + ", hostileToPlayer=" + faction.HostileTo(Faction.OfPlayer) + "]";
+        }
+
+        private static string DescribeContainer(ThingOwner container)
+        {
+            if (container == null)
+            {
+                return "null";
+            }
+
+            if (container.Count == 0)
+            {
+                return "empty(0)";
+            }
+
+            StringBuilder sb = new StringBuilder(256);
+            sb.Append('[').Append(container.Count).Append("] ");
+            int limit = Mathf.Min(container.Count, 6);
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append("; ");
+                }
+
+                Thing thing = container[i];
+                AppendThingBrief(sb, thing);
+            }
+
+            if (container.Count > limit)
+            {
+                sb.Append("; ...+").Append(container.Count - limit);
+            }
+
+            return sb.ToString();
+        }
+
+        private static void AppendThingBrief(StringBuilder sb, Thing thing)
+        {
+            if (thing == null)
+            {
+                sb.Append("null");
+                return;
+            }
+
+            sb.Append(thing.def != null ? thing.def.defName : "null");
+            if (thing.stackCount > 1)
+            {
+                sb.Append('x').Append(thing.stackCount);
+            }
+
+            if (thing is Pawn pawn)
+            {
+                sb.Append(" Pawn=\"").Append(pawn.LabelShort).Append('"');
+            }
+
+            sb.Append(" faction=").Append(DescribeFaction(thing.Faction));
+
+            if (OmniSkyfallerOriginRegistry.TryGet(thing, out OmniSkyfallerOrigin origin))
+            {
+                sb.Append(" origin=").Append(origin);
+            }
+
+            if (thing is ActiveTransporter transporter && transporter.Contents != null)
+            {
+                ThingDef sentDef = transporter.Contents.sentTransporterDef;
+                sb.Append(" sentTransporterDef=").Append(sentDef != null ? sentDef.defName : "null");
+            }
+
+            CompShuttle shuttleComp = thing.TryGetComp<CompShuttle>();
+            if (shuttleComp != null)
+            {
+                sb.Append(" CompShuttle(player=").Append(shuttleComp.IsPlayerShuttle)
+                    .Append(", permit=").Append(shuttleComp.permitShuttle).Append(')');
+            }
+        }
+
+        private static string DescribeThingBrief(Thing thing)
+        {
+            StringBuilder sb = new StringBuilder(96);
+            AppendThingBrief(sb, thing);
+            return sb.ToString();
+        }
+
+        private static string DescribeProtector(CompOmniProjectileInterceptor protector)
+        {
+            if (protector == null)
+            {
+                return "无";
+            }
+
+            Thing parent = protector.parent;
+            StringBuilder sb = new StringBuilder(160);
+            sb.Append(parent.def != null ? parent.def.defName : "null");
+            sb.Append('#').Append(parent.thingIDNumber);
+            sb.Append(" pos=").Append(parent.Position);
+            sb.Append(" radius=").Append(protector.Radius.ToString("F1"));
+            sb.Append(" active=").Append(protector.Active);
+            sb.Append(" shieldEnabled=").Append(protector.shieldEnabled);
+            sb.Append(" interceptSkyfallers=").Append(protector.interceptSkyfallers);
+            return sb.ToString();
+        }
+
+        /// <summary>
+        /// 打印地图上全部护盾的简要状态，便于判断“落点为什么不在护盾内/为什么取到的是另一个护盾”。
+        /// </summary>
+        private static string DescribeAllShields(OmniInterceptorTracker tracker)
+        {
+            if (tracker == null || tracker.allInterceptors.Count == 0)
+            {
+                return "无";
+            }
+
+            StringBuilder sb = new StringBuilder(256);
+            int limit = Mathf.Min(tracker.allInterceptors.Count, 8);
+            for (int i = 0; i < limit; i++)
+            {
+                if (i > 0)
+                {
+                    sb.Append("; ");
+                }
+
+                CompOmniProjectileInterceptor inter = tracker.allInterceptors[i];
+                if (inter == null || inter.parent == null)
+                {
+                    sb.Append("null");
+                    continue;
+                }
+
+                sb.Append(inter.parent.def != null ? inter.parent.def.defName : "null");
+                sb.Append('#').Append(inter.parent.thingIDNumber);
+                sb.Append('@').Append(inter.parent.Position);
+                sb.Append(" r=").Append(inter.Radius.ToString("F1"));
+                sb.Append(" active=").Append(inter.Active);
+                sb.Append(" shieldEnabled=").Append(inter.shieldEnabled);
+                sb.Append(" interceptSkyfallers=").Append(inter.interceptSkyfallers);
+            }
+
+            if (tracker.allInterceptors.Count > limit)
+            {
+                sb.Append("; ...+").Append(tracker.allInterceptors.Count - limit);
+            }
+
+            return sb.ToString();
         }
 
         private static SkyfallerRelationCacheEntry CreateRelationCacheEntry(Skyfaller skyfaller)
@@ -377,12 +669,16 @@ namespace FullyAutomaticOmniCrafter
             // reversed 表示离开地图；任何离场动画都不应被防空护盾重定向。
             if (skyfaller?.def?.skyfaller != null && skyfaller.def.skyfaller.reversed)
             {
+                TraceResolve(skyfaller, "reversed", SkyfallerRelation.BenignUnowned,
+                    "def.skyfaller.reversed=true，属于离场动画");
                 return SkyfallerRelation.BenignUnowned;
             }
 
             SkyfallerRelation directRelation = RelationFromFaction(skyfaller?.Faction);
             if (directRelation != SkyfallerRelation.Ambiguous)
             {
+                TraceResolve(skyfaller, "faction", directRelation,
+                    "skyfaller.Faction=" + DescribeFaction(skyfaller?.Faction));
                 return directRelation;
             }
 
@@ -392,12 +688,21 @@ namespace FullyAutomaticOmniCrafter
                 SkyfallerRelation emptyDefRelation = RelationFromFactionDropPodDef(skyfaller?.def, true);
                 if (emptyDefRelation != SkyfallerRelation.Ambiguous)
                 {
+                    TraceResolve(skyfaller, "empty-def", emptyDefRelation,
+                        "空容器；def 匹配派系 dropPodIncoming");
                     return emptyDefRelation;
                 }
 
-                return skyfaller is IActiveTransporter
-                    ? SkyfallerRelation.Pending
-                    : SkyfallerRelation.HazardousUnowned;
+                if (skyfaller is IActiveTransporter)
+                {
+                    TraceResolve(skyfaller, "empty-transporter", SkyfallerRelation.Pending,
+                        "空容器且为 IActiveTransporter，等待内容物装配后重判");
+                    return SkyfallerRelation.Pending;
+                }
+
+                TraceResolve(skyfaller, "empty-hazardous", SkyfallerRelation.HazardousUnowned,
+                    "空容器、无派系 def 匹配、非运输器");
+                return SkyfallerRelation.HazardousUnowned;
             }
 
             SkyfallerRelation contentsRelation = SkyfallerRelation.Ambiguous;
@@ -406,6 +711,8 @@ namespace FullyAutomaticOmniCrafter
                 SkyfallerRelation relation = ResolveTransportThingRelation(container[i], true);
                 if (relation == SkyfallerRelation.Hostile)
                 {
+                    TraceResolve(skyfaller, "contents", SkyfallerRelation.Hostile,
+                        "第 " + i + " 项=" + DescribeThingBrief(container[i]) + " 判定为敌对");
                     return SkyfallerRelation.Hostile;
                 }
 
@@ -422,24 +729,34 @@ namespace FullyAutomaticOmniCrafter
 
             if (contentsRelation != SkyfallerRelation.Ambiguous)
             {
+                TraceResolve(skyfaller, "contents", contentsRelation, "内容物聚合结果");
                 return contentsRelation;
             }
 
             SkyfallerRelation defRelation = RelationFromFactionDropPodDef(skyfaller?.def, true);
             if (defRelation != SkyfallerRelation.Ambiguous)
             {
+                TraceResolve(skyfaller, "def", defRelation,
+                    "内容物未知；def 匹配派系 dropPodIncoming");
                 return defRelation;
             }
 
             // 原版的正常 ShuttleIncoming 不承担敌袭；显式敌对阵营已优先判定，载荷可能是俘虏，不能作为敌意依据。
             if (skyfaller is ShuttleIncoming)
             {
+                TraceResolve(skyfaller, "shuttle-incoming", SkyfallerRelation.BenignUnowned,
+                    "原版 ShuttleIncoming 不承担敌袭，按无主良性放行");
                 return SkyfallerRelation.BenignUnowned;
             }
 
-            return skyfaller is IActiveTransporter
+            SkyfallerRelation fallback = skyfaller is IActiveTransporter
                 ? SkyfallerRelation.Ambiguous
                 : SkyfallerRelation.HazardousUnowned;
+            TraceResolve(skyfaller, "fallback", fallback,
+                skyfaller is IActiveTransporter
+                    ? "无法确认来源的运输器，宽限期后按 Ambiguous 保守拦截"
+                    : "无法确认来源的非运输器，按危险无主拦截");
+            return fallback;
         }
 
         private static SkyfallerRelation ResolveTransportThingRelation(Thing thing, bool isCarrier)
@@ -629,15 +946,41 @@ namespace FullyAutomaticOmniCrafter
                          && (trackerLocal == null || !trackerLocal.IsCellProtected(c, null, out _)), // 不在任何护盾保护范围内（保守起见，searcher传null检查是否有敌方护盾拦截，或者说不落在任何护盾里）
                     out var foundCell))
             {
+                IntVec3 originCell = skyfaller.Position;
                 skyfaller.Position = foundCell;
+                LogRedirectAction(skyfaller, protector, "重定向",
+                    "from=" + originCell + " -> to=" + foundCell);
                 Messages.Message("OmniInterceptor_SkyfallerRedirected".Translate(), skyfaller, MessageTypeDefOf.NeutralEvent);
             }
             else
             {
                 // 实在找不到地方落（可能是全图盾），直接销毁
+                LogRedirectAction(skyfaller, protector, "销毁",
+                    "找不到可用落点，from=" + skyfaller.Position);
                 Messages.Message("OmniInterceptor_SkyfallerDestroyed".Translate(skyfaller.LabelCap), MessageTypeDefOf.CautionInput);
                 skyfaller.Destroy();
             }
+        }
+
+        private static void LogRedirectAction(
+            Skyfaller skyfaller,
+            CompOmniProjectileInterceptor protector,
+            string action,
+            string detail)
+        {
+            if (!DiagnosticLoggingEnabled)
+            {
+                return;
+            }
+
+            StringBuilder sb = new StringBuilder(384);
+            sb.Append("[OmniSkyfallerDiag] tick=").Append(Find.TickManager.TicksGame);
+            sb.Append(" | 动作=").Append(action);
+            sb.Append(" | ").Append(detail);
+            sb.Append(" | 空降物=").Append(DescribeSkyfaller(skyfaller));
+            sb.Append(" | 内容物=").Append(DescribeContainer(skyfaller.innerContainer));
+            sb.Append(" | 护盾=").Append(DescribeProtector(protector));
+            Log.Message(sb.ToString());
         }
     }
 
