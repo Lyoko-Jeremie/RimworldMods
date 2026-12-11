@@ -8,7 +8,7 @@
     <ThingDef Name="WorldConditionController" ParentName="BuildingBase">
         <defName>WorldConditionController</defName>
         <label>world condition controller</label>
-        <description>An OuterrealmTech device that can manually terminate map and world conditions displayed in the lower-right corner.</description>
+        <description>An OuterrealmTech device that can manually terminate map and world conditions displayed in the lower-right corner, and immediately change the current map's weather.</description>
 
         <tickerType>Never</tickerType>
 

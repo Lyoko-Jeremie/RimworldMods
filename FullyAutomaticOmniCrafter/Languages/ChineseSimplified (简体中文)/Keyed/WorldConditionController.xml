@@ -13,4 +13,10 @@
     <WorldConditionController_AlreadyEnded>该条件已经结束。</WorldConditionController_AlreadyEnded>
     <WorldConditionController_EndImmediateSuccess>已立即终止条件：{0}</WorldConditionController_EndImmediateSuccess>
     <WorldConditionController_DurationSuccess>已将“{0}”的持续时间设为零，它将在条件管理器的正常 Tick 中结束。</WorldConditionController_DurationSuccess>
+    <WorldConditionController_ChangeWeather>改变当前天气（当前：{0}）</WorldConditionController_ChangeWeather>
+    <WorldConditionController_WeatherOption>{0} [{1}]</WorldConditionController_WeatherOption>
+    <WorldConditionController_WeatherOptionCurrent>{0} [{1}]（当前）</WorldConditionController_WeatherOptionCurrent>
+    <WorldConditionController_WeatherChangeSuccess>已将当前天气切换为：{0}。之后仍会按游戏的自然周期变化。</WorldConditionController_WeatherChangeSuccess>
+    <WorldConditionController_WeatherAlreadyCurrent>当前已经是该天气：{0}</WorldConditionController_WeatherAlreadyCurrent>
+    <WorldConditionController_NoMap>该建筑不在任何地图上，无法执行此操作。</WorldConditionController_NoMap>
 </LanguageData>

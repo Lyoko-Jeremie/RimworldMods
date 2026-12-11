@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using RimWorld;
 using UnityEngine;
@@ -36,8 +37,6 @@ namespace FullyAutomaticOmniCrafter
                 yield return gizmo;
             }
 
-            CollectVisibleConditions();
-
             Command_Action command = new Command_Action
             {
                 defaultLabel = "WorldConditionController_OpenMenu".Translate(),
@@ -46,9 +45,10 @@ namespace FullyAutomaticOmniCrafter
                 action = OpenConditionMenu
             };
 
-            if (visibleConditions.Count == 0)
+            // 天气功能只要建筑在地图上就可用，因此仅在建筑没有地图时禁用按钮。
+            if (parent.Map == null)
             {
-                command.Disable("WorldConditionController_NoConditions".Translate());
+                command.Disable("WorldConditionController_NoMap".Translate());
             }
 
             yield return command;
@@ -56,16 +56,26 @@ namespace FullyAutomaticOmniCrafter
 
         private void OpenConditionMenu()
         {
-            CollectVisibleConditions();
-            if (visibleConditions.Count == 0)
+            Map map = parent.Map;
+            if (map == null)
             {
                 Messages.Message(
-                    "WorldConditionController_NoConditions".Translate(),
+                    "WorldConditionController_NoMap".Translate(),
                     MessageTypeDefOf.RejectInput);
                 return;
             }
 
-            List<FloatMenuOption> options = new List<FloatMenuOption>(visibleConditions.Count);
+            CollectVisibleConditions();
+
+            // 天气是地图级的，作为菜单第一项始终提供；条件可能为空。
+            string currentWeatherLabel = map.weatherManager.curWeather != null
+                ? map.weatherManager.curWeather.LabelCap.ToString()
+                : "-";
+            List<FloatMenuOption> options = new List<FloatMenuOption>(visibleConditions.Count + 1);
+            options.Add(new FloatMenuOption(
+                "WorldConditionController_ChangeWeather".Translate(currentWeatherLabel),
+                OpenWeatherMenu));
+
             for (int i = 0; i < visibleConditions.Count; i++)
             {
                 GameCondition condition = visibleConditions[i];
@@ -97,6 +107,78 @@ namespace FullyAutomaticOmniCrafter
             }
 
             Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private void OpenWeatherMenu()
+        {
+            Map map = parent.Map;
+            if (map == null)
+            {
+                Messages.Message(
+                    "WorldConditionController_NoMap".Translate(),
+                    MessageTypeDefOf.RejectInput);
+                return;
+            }
+
+            // 复制一份再排序，避免修改 DefDatabase 的全局列表顺序。
+            List<WeatherDef> allWeathers = DefDatabase<WeatherDef>.AllDefsListForReading;
+            List<WeatherDef> sortedWeathers = new List<WeatherDef>(allWeathers.Count);
+            for (int i = 0; i < allWeathers.Count; i++)
+            {
+                sortedWeathers.Add(allWeathers[i]);
+            }
+            sortedWeathers.Sort(CompareWeatherByLabel);
+
+            WeatherDef currentWeather = map.weatherManager.curWeather;
+            List<FloatMenuOption> options = new List<FloatMenuOption>(sortedWeathers.Count);
+            for (int i = 0; i < sortedWeathers.Count; i++)
+            {
+                WeatherDef weather = sortedWeathers[i];
+                bool isCurrent = weather == currentWeather;
+                string label = (isCurrent
+                        ? "WorldConditionController_WeatherOptionCurrent"
+                        : "WorldConditionController_WeatherOption")
+                    .Translate(weather.LabelCap, weather.defName);
+
+                FloatMenuOption option = new FloatMenuOption(label, delegate { ChangeWeather(weather); });
+                if (isCurrent)
+                {
+                    option.Disabled = true;
+                }
+                options.Add(option);
+            }
+
+            Find.WindowStack.Add(new FloatMenu(options));
+        }
+
+        private static int CompareWeatherByLabel(WeatherDef a, WeatherDef b)
+        {
+            return string.Compare(a.LabelCap.ToString(), b.LabelCap.ToString(),
+                StringComparison.CurrentCultureIgnoreCase);
+        }
+
+        private void ChangeWeather(WeatherDef weather)
+        {
+            Map map = parent.Map;
+            if (map == null || weather == null)
+            {
+                return;
+            }
+
+            if (map.weatherManager.curWeather == weather)
+            {
+                Messages.Message(
+                    "WorldConditionController_WeatherAlreadyCurrent".Translate(weather.LabelCap),
+                    MessageTypeDefOf.RejectInput);
+                return;
+            }
+
+            // 与原版调试菜单 Change weather 一致：直接切换，之后仍受自然天气周期影响。
+            map.weatherManager.TransitionTo(weather);
+
+            Messages.Message(
+                "WorldConditionController_WeatherChangeSuccess".Translate(weather.LabelCap),
+                MessageTypeDefOf.PositiveEvent);
         }
 
         private static void OpenTerminationMethodMenu(GameCondition condition)

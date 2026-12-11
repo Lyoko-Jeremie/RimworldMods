@@ -13,4 +13,10 @@
     <WorldConditionController_AlreadyEnded>This condition has already ended.</WorldConditionController_AlreadyEnded>
     <WorldConditionController_EndImmediateSuccess>Immediately terminated condition: {0}</WorldConditionController_EndImmediateSuccess>
     <WorldConditionController_DurationSuccess>Set the duration of {0} to zero. It will end through the normal condition tick.</WorldConditionController_DurationSuccess>
+    <WorldConditionController_ChangeWeather>Change current weather (now: {0})</WorldConditionController_ChangeWeather>
+    <WorldConditionController_WeatherOption>{0} [{1}]</WorldConditionController_WeatherOption>
+    <WorldConditionController_WeatherOptionCurrent>{0} [{1}] (current)</WorldConditionController_WeatherOptionCurrent>
+    <WorldConditionController_WeatherChangeSuccess>Changed current weather to: {0}. It will still change with the natural weather cycle.</WorldConditionController_WeatherChangeSuccess>
+    <WorldConditionController_WeatherAlreadyCurrent>This weather is already active: {0}</WorldConditionController_WeatherAlreadyCurrent>
+    <WorldConditionController_NoMap>This building is not on any map, so this action is unavailable.</WorldConditionController_NoMap>
 </LanguageData>
