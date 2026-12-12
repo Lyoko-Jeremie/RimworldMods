@@ -469,6 +469,10 @@
     <Compile Include="CompOmniResurrector.cs" />
     <Compile Include="OmniWorkProxyRegistry.cs" />
     <Compile Include="Hediff_OmniWorkProxyHome.cs" />
+    <Compile Include="Patch_OmniWorkProxyDuplicateGuard.cs" />
+    <Compile Include="Patch_OmniWorkProxyMetalhorrorGuard.cs" />
+    <Compile Include="Patch_OmniWorkProxySocialGuard.cs" />
+    <Compile Include="OmniWorkProxyRJWCompat.cs" />
     <Compile Include="OmniWorkProxyEntryAuthorization.cs" />
     <Compile Include="Window_OmniWorkstationManager.cs" />
     <Compile Include="CompWeaponCreator.cs" />

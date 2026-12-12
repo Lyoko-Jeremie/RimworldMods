@@ -107,6 +107,29 @@ namespace FullyAutomaticOmniCrafter
         private int probeRetryTick;
         private bool rowsTruncated;
 
+        private static readonly HashSet<Pawn> RuntimeProbes = new HashSet<Pawn>();
+
+        /// <summary>运行中的诊断探针：不占池、不注册 registry，但必须豁免“未登记即销毁”。</summary>
+        public static void RegisterRuntimeProbe(Pawn pawn)
+        {
+            if (pawn != null) RuntimeProbes.Add(pawn);
+        }
+
+        public static void UnregisterRuntimeProbe(Pawn pawn)
+        {
+            if (pawn != null) RuntimeProbes.Remove(pawn);
+        }
+
+        public static bool IsRuntimeProbe(Pawn pawn)
+        {
+            return pawn != null && !pawn.Destroyed && RuntimeProbes.Contains(pawn);
+        }
+
+        public static void ClearRuntimeProbes()
+        {
+            RuntimeProbes.Clear();
+        }
+
         private Pawn probe;
 
         public IntVec3 SelectedCell = IntVec3.Invalid;
@@ -579,7 +602,9 @@ namespace FullyAutomaticOmniCrafter
         {
             Pawn old = probe;
             probe = null;
-            if (old == null || old.Destroyed) return;
+            if (old == null) return;
+            UnregisterRuntimeProbe(old);
+            if (old.Destroyed) return;
             try
             {
                 if (old.Spawned && old.Map != null) old.Map.mapPawns.DeRegisterPawn(old);

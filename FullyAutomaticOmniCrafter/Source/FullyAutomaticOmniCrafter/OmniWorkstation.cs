@@ -1415,6 +1415,8 @@ namespace FullyAutomaticOmniCrafter
             ActiveProxies.Clear();
             ManagedTransitions.Clear();
             DeathAllowed.Clear();
+            OmniWorkProxyDuplicateTracker.ClearAll();
+            OmniWorkDiagnostics.ClearRuntimeProbes();
         }
 
         /// <summary>只清与指定地图相关的代理上下文（MapRemoved 时调用）。</summary>
@@ -1548,16 +1550,53 @@ namespace FullyAutomaticOmniCrafter
             return false;
         }
 
+        private static readonly List<BodyPartRecord> MissingPartScratch = new List<BodyPartRecord>();
+        private static readonly List<Hediff> HediffRemovalScratch = new List<Hediff>();
+        private static readonly List<OmniWorkProxyRJWCompat.SexPartSnapshot> SexPartScratch =
+            new List<OmniWorkProxyRJWCompat.SexPartSnapshot>();
+
         /// <summary>
         /// 清除代理的生活状态和第三方附加状态。此方法只在创建、读档、出舱以及
         /// 每个工作会话结束入舱时执行;不做周期性全员清洗,避免无谓的线性开销。
+        ///
+        /// 返回 false 表示代理的健康状态已经无法在不销毁重建的前提下恢复
+        /// （仍缺少身体部件、Downed/Dead、或修复过程抛异常）；调用方应走销毁队列。
         /// </summary>
+        public static bool SanitizeProxy(Pawn pawn)
+        {
+            if (pawn == null || !IsProxy(pawn)) return false;
+            if (pawn.Destroyed || pawn.Dead || pawn.Downed) return false;
+
+            bool stateChanged = SanitizeState(pawn);
+            bool healthChanged;
+            bool healthy = SanitizeHealth(pawn, out healthChanged);
+
+            if (stateChanged || healthChanged)
+            {
+                // 上述背景、特质和健康状态会参与原版禁用工作缓存；直接修改后必须显式失效，
+                // 否则 SkillRecord.TotallyDisabled 可能继续返回代理生成阶段留下的旧结果。
+                pawn.Notify_DisabledWorkTypesChanged();
+            }
+            // 读档/出舱/入舱都经过这里；代理永远不应保留任何 Lord 从属关系。
+            ClearLordMembership(pawn);
+            return healthy;
+        }
+
+        /// <summary>旧调用点：忽略健康检查结果，仅做状态修复。</summary>
         public static void Sanitize(Pawn pawn)
         {
-            if (pawn == null || !IsProxy(pawn)) return;
+            SanitizeProxy(pawn);
+        }
+
+        /// <summary>背景、特质、需求、装备与技能：只在内容确实变化时返回 true。</summary>
+        private static bool SanitizeState(Pawn pawn)
+        {
+            bool changed = false;
 
             // 代理不穿任何服装、不持任何武器：生成、出舱、读档与入舱前都先剥离一次，
             // 保证第三方在生成或读档阶段补上的服装与装备不会跟随代理留在场上。
+            if (pawn.apparel != null && pawn.apparel.WornApparelCount > 0) changed = true;
+            if (pawn.equipment != null && pawn.equipment.HasAnything()) changed = true;
             ReleaseWornGear(pawn);
 
             // 检测层拦截：原版 JobGiver_OptimizeApparel 在扫描任何服装之前，先比较
@@ -1566,17 +1605,35 @@ namespace FullyAutomaticOmniCrafter
             // 着装优化 Job，也不会周期性去 listerThings 里枚举全图服装（原版每
             // 6000~9000 tick 才允许一次扫描，是明显的白名单外开销）。
             // 这是最早的一道拦截，早于一切候选集构建与评分。
-            if (pawn.mindState != null) pawn.mindState.nextApparelOptimizeTick = int.MaxValue;
+            if (pawn.mindState != null && pawn.mindState.nextApparelOptimizeTick != int.MaxValue)
+            {
+                pawn.mindState.nextApparelOptimizeTick = int.MaxValue;
+                changed = true;
+            }
 
             if (pawn.story != null)
             {
-                pawn.story.Childhood = OmniWorkstationDefOf.FAOC_OmniWorkProxyChildhood;
-                pawn.story.Adulthood = OmniWorkstationDefOf.FAOC_OmniWorkProxyAdulthood;
-                pawn.story.traits?.allTraits.Clear();
-                pawn.story.Title = null;
+                if (pawn.story.Childhood != OmniWorkstationDefOf.FAOC_OmniWorkProxyChildhood
+                    || pawn.story.Adulthood != OmniWorkstationDefOf.FAOC_OmniWorkProxyAdulthood)
+                {
+                    pawn.story.Childhood = OmniWorkstationDefOf.FAOC_OmniWorkProxyChildhood;
+                    pawn.story.Adulthood = OmniWorkstationDefOf.FAOC_OmniWorkProxyAdulthood;
+                    changed = true;
+                }
+                if (pawn.story.traits != null && pawn.story.traits.allTraits.Count > 0)
+                {
+                    pawn.story.traits.allTraits.Clear();
+                    changed = true;
+                }
+                if (pawn.story.Title != null)
+                {
+                    pawn.story.Title = null;
+                    changed = true;
+                }
             }
 
-            if (pawn.needs != null && pawn.needs.AllNeeds.Count > 0)
+            if (pawn.needs != null
+                && (pawn.needs.AllNeeds.Count > 0 || pawn.needs.MiscNeeds.Count > 0))
             {
                 // 不调用 Mod Need 的回调，避免其在清理阶段重新注入状态。
                 // 心情需求（Need_Mood）也在此一并移除：记忆思绪与情境思绪都挂在它上面，
@@ -1585,36 +1642,191 @@ namespace FullyAutomaticOmniCrafter
                 pawn.needs.AllNeeds.Clear();
                 pawn.needs.MiscNeeds.Clear();
                 pawn.needs.BindDirectNeedFields();
+                changed = true;
             }
 
-            HediffDef boost = OmniWorkstationDefOf.FAOC_OmniWorkProxyBoost;
-            if (pawn.health != null)
+            if (pawn.skills != null)
             {
-                List<Hediff> hediffs = pawn.health.hediffSet.hediffs;
-                for (int i = hediffs.Count - 1; i >= 0; i--)
+                List<SkillRecord> skills = pawn.skills.skills;
+                for (int i = 0; i < skills.Count; i++)
                 {
-                    if (i >= hediffs.Count) continue;
-                    Hediff hediff = hediffs[i];
-                    if (hediff != null && hediff.def != boost)
-                        pawn.health.RemoveHediff(hediff);
+                    SkillRecord skill = skills[i];
+                    if (skill.levelInt == 999 && skill.passion == Passion.Major
+                        && skill.xpSinceLastLevel == 0f && skill.xpSinceMidnight == 0f)
+                        continue;
+                    skill.levelInt = 999;
+                    skill.xpSinceLastLevel = 0f;
+                    skill.xpSinceMidnight = 0f;
+                    skill.passion = Passion.Major;
+                    changed = true;
                 }
-                if (boost != null && !pawn.health.hediffSet.HasHediff(boost))
-                    pawn.health.AddHediff(boost);
+            }
+            return changed;
+        }
+
+        /// <summary>
+        /// 健康修复：缺失部位重建、普通伤害清除、白名单外 hediff 全清。
+        /// RJW 的性器官是 hediff 而不是 BodyPartRecord，RestorePart 修不了，
+        /// 因此修复前记录已有实例、修复后按原 def/部位补回；不主动添加原本没有的器官。
+        /// 修复后仍缺部位、Downed/Dead 或异常 → 返回 false，由调用方销毁重建。
+        /// </summary>
+        private static bool SanitizeHealth(Pawn pawn, out bool changed)
+        {
+            changed = false;
+            if (pawn.health == null) return true;
+            if (pawn.Dead || pawn.Downed) return false;
+
+            HediffSet hediffs = pawn.health.hediffSet;
+            HediffDef boost = OmniWorkstationDefOf.FAOC_OmniWorkProxyBoost;
+            HediffDef home = OmniWorkstationDefOf.FAOC_OmniWorkProxyHome;
+
+            // RJW：先记下已有性器官，避免 RestorePart 把挂在被删部位上的实例一起带走。
+            SexPartScratch.Clear();
+            OmniWorkProxyRJWCompat.CaptureSexParts(pawn, SexPartScratch);
+
+            // 先收集再重建：RestorePart 会修改 hediffs 列表，不能边遍历边改。
+            if (RestoreMissingParts(pawn)) changed = true;
+
+            // 白名单外全清；普通伤害同样清除（不销毁，除非修复后仍异常）。
+            HediffRemovalScratch.Clear();
+            List<Hediff> list = hediffs.hediffs;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                Hediff hediff = list[i];
+                if (hediff == null) continue;
+                if (hediff.def == boost || hediff.def == home) continue;
+                // 修复后仍残留的 MissingPart 必须保留到最后的验证阶段，
+                // 它是“缺部位”的唯一权威标记；提前删掉会让验证误判为健康。
+                if (hediff is Hediff_MissingPart) continue;
+                if (hediff is Hediff_Injury)
+                {
+                    HediffRemovalScratch.Add(hediff);
+                    continue;
+                }
+                if (OmniWorkProxyRJWCompat.IsSexPart(hediff)) continue;
+                HediffRemovalScratch.Add(hediff);
+            }
+            bool removalFailed = false;
+            for (int i = 0; i < HediffRemovalScratch.Count; i++)
+            {
+                Hediff hediff = HediffRemovalScratch[i];
+                if (hediff == null) continue;
+                try
+                {
+                    pawn.health.RemoveHediff(hediff);
+                }
+                catch (Exception error)
+                {
+                    // 第三方 hediff 的 PostRemoved 可能抛异常；此时不能再把代理当健康。
+                    removalFailed = true;
+                    Log.ErrorOnce("[OmniWorkstation] failed to remove proxy hediff: " + error,
+                        Gen.HashCombineInt(pawn.thingIDNumber, 32011877));
+                }
+            }
+            if (HediffRemovalScratch.Count > 0) changed = true;
+            HediffRemovalScratch.Clear();
+            if (removalFailed)
+            {
+                SexPartScratch.Clear();
+                return false;
             }
 
-            // 上述背景、特质和健康状态会参与原版禁用工作缓存；直接修改后必须显式失效，
-            // 否则 SkillRecord.TotallyDisabled 可能继续返回代理生成阶段留下的旧结果。
-            pawn.Notify_DisabledWorkTypesChanged();
+            // 清除“替代部位/植入物”类 hediff 可能新产生 MissingPart，
+            // 再做一次重建，避免把本可原地修复的代理误判为残缺。
+            if (RestoreMissingParts(pawn)) changed = true;
 
-            if (pawn.skills == null) return;
-            List<SkillRecord> skills = pawn.skills.skills;
-            for (int i = 0; i < skills.Count; i++)
+            // 恢复被 RestorePart 一并清掉的 RJW 器官；只补回原本就有的。
+            if (SexPartScratch.Count > 0)
+                changed |= OmniWorkProxyRJWCompat.RestoreSexParts(pawn, SexPartScratch);
+            SexPartScratch.Clear();
+
+            if (boost != null && !hediffs.HasHediff(boost))
             {
-                SkillRecord skill = skills[i];
-                skill.levelInt = 999;
-                skill.xpSinceLastLevel = 0f;
-                skill.xpSinceMidnight = 0f;
-                skill.passion = Passion.Major;
+                pawn.health.AddHediff(boost);
+                changed = true;
+            }
+
+            // 修复后仍有缺失部位 → 无法原地恢复。
+            list = hediffs.hediffs;
+            for (int i = 0; i < list.Count; i++)
+                if (list[i] is Hediff_MissingPart) return false;
+            return true;
+        }
+
+        /// <summary>重建所有 MissingPart 标记的部位；先收集后修改，父部位优先。</summary>
+        private static bool RestoreMissingParts(Pawn pawn)
+        {
+            if (pawn?.health?.hediffSet == null) return false;
+            HediffSet hediffs = pawn.health.hediffSet;
+            List<Hediff> list = hediffs.hediffs;
+
+            MissingPartScratch.Clear();
+            for (int i = 0; i < list.Count; i++)
+            {
+                Hediff hediff = list[i];
+                if (hediff is Hediff_MissingPart && hediff.Part != null)
+                    MissingPartScratch.Add(hediff.Part);
+            }
+            if (MissingPartScratch.Count == 0) return false;
+            if (MissingPartScratch.Count > 1)
+                MissingPartScratch.Sort((left, right) => left.height.CompareTo(right.height));
+
+            bool changed = false;
+            for (int i = 0; i < MissingPartScratch.Count; i++)
+            {
+                BodyPartRecord part = MissingPartScratch[i];
+                if (part == null || !hediffs.PartIsMissing(part)) continue;
+                try
+                {
+                    pawn.health.RestorePart(part, null, checkStateChange: false);
+                    changed = true;
+                }
+                catch (Exception error)
+                {
+                    Log.ErrorOnce("[OmniWorkstation] failed to restore proxy body part: " + error,
+                        Gen.HashCombineInt(pawn.thingIDNumber, 91377401));
+                }
+            }
+            MissingPartScratch.Clear();
+            return changed;
+        }
+
+        /// <summary>快速健康检查：维护周期用，只读不修。</summary>
+        public static bool HasHealthIssue(Pawn pawn)
+        {
+            if (pawn == null || pawn.Destroyed || pawn.Dead || pawn.Downed) return true;
+            if (pawn.health == null) return false;
+            HediffDef boost = OmniWorkstationDefOf.FAOC_OmniWorkProxyBoost;
+            HediffDef home = OmniWorkstationDefOf.FAOC_OmniWorkProxyHome;
+            List<Hediff> list = pawn.health.hediffSet.hediffs;
+            for (int i = 0; i < list.Count; i++)
+            {
+                Hediff hediff = list[i];
+                if (hediff == null) continue;
+                if (hediff.def == boost || hediff.def == home) continue;
+                if (hediff is Hediff_Injury || hediff is Hediff_MissingPart) return true;
+                if (!OmniWorkProxyRJWCompat.IsSexPart(hediff)) return true;
+            }
+            return false;
+        }
+
+        /// <summary>
+        /// 清除代理与任何 Lord 的从属关系。代理不应参加婚礼/派对/远行队等集体活动；
+        /// 即便第三方把它塞进了 Lord，也必须在下一次 Sanitize / 入舱时退出。
+        /// </summary>
+        public static void ClearLordMembership(Pawn pawn)
+        {
+            if (pawn == null || pawn.Destroyed) return;
+            Lord lord = pawn.GetLord();
+            if (lord == null) return;
+            try
+            {
+                lord.Notify_PawnLost(pawn, PawnLostCondition.LeftVoluntarily);
+            }
+            catch (Exception error)
+            {
+                Log.ErrorOnce("[OmniWorkstation] failed to remove proxy from lord: " + error,
+                    Gen.HashCombineInt(pawn.thingIDNumber, 77193002));
             }
         }
 
@@ -1734,6 +1946,16 @@ namespace FullyAutomaticOmniCrafter
         }
     }
 
+    /// <summary>非法/异常代理的销毁原因，仅用于队列去重与诊断。</summary>
+    public enum ProxyDisposalReason
+    {
+        Duplicate,
+        Hostile,
+        Illegal,
+        DownedDead,
+        RepairFailed
+    }
+
     /// <summary>
     /// 每张地图唯一的万能工作站调度器。每站至多保留一个待决探路唤醒，
     /// 真正运行中的原版 Job 数由共享代理池上限约束。
@@ -1785,14 +2007,18 @@ namespace FullyAutomaticOmniCrafter
                 || OmniWorkstationDefOf.FAOC_OmniWorkProxy == null)
                 return null;
 
+            Pawn pawn = null;
             try
             {
-                Pawn pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
+                pawn = PawnGenerator.GeneratePawn(new PawnGenerationRequest(
                     OmniWorkstationDefOf.FAOC_OmniWorkProxy, Faction.OfPlayer,
                     canGeneratePawnRelations: false,
                     colonistRelationChanceFactor: 0f,
                     relationWithExtraPawnChanceFactor: 0f));
                 PrepareProxy(pawn);
+                // 探针不注册 registry，但必须让 SpawnSetup 的“未登记即销毁”识别它，
+                // 否则它会在生成后的第一个 tick 被当成非法复制体清掉。
+                OmniWorkDiagnostics.RegisterRuntimeProbe(pawn);
                 // 探针落在工作站附近的可站立格；找不到时退回工作站格（pawn 可站在 edifice 上）。
                 IntVec3 cell = CellFinder.StandableCellNear(station.Position, map, 3f);
                 if (!cell.IsValid) cell = station.Position;
@@ -1804,6 +2030,7 @@ namespace FullyAutomaticOmniCrafter
             }
             catch (Exception error)
             {
+                if (pawn != null) OmniWorkDiagnostics.UnregisterRuntimeProbe(pawn);
                 Log.ErrorOnce("[OmniWorkDiagnostics] Failed to create diagnostics probe: " + error, 197403309);
                 return null;
             }
@@ -1969,8 +2196,6 @@ namespace FullyAutomaticOmniCrafter
             public int lastProgressTick = -1;
             public bool lastTrackedMoving;
             public int lastTrackedStartTick = -1;
-            // 持续倒地检测（维护周期把长时间倒地的代理收回休眠舱）。
-            public int downedSinceTick = -1;
         }
 
         /// <summary>
@@ -2043,24 +2268,103 @@ namespace FullyAutomaticOmniCrafter
         /// </summary>
         private void SanitizeAllProxiesAfterLoad()
         {
+            GameComponent_OmniWorkProxyRegistry registry = GameComponent_OmniWorkProxyRegistry.Instance;
+
             for (int i = 0; i < proxies.Count; i++)
             {
                 Pawn pooled = proxies[i]?.pawn;
-                if (pooled != null && !pooled.Destroyed) OmniWorkProxyUtility.Sanitize(pooled);
+                if (pooled == null || pooled.Destroyed || !OmniWorkProxyUtility.IsProxy(pooled)) continue;
+                if (pooled.HostileTo(Faction.OfPlayer))
+                {
+                    EnqueueProxyDisposal(pooled, ProxyDisposalReason.Hostile);
+                    continue;
+                }
+                if (pooled.Downed || pooled.Dead)
+                {
+                    EnqueueProxyDisposal(pooled, ProxyDisposalReason.DownedDead);
+                    continue;
+                }
+                // 归属其它图的合法驻外代理由 home map 管理，本图不能清洗/收进本图休眠舱。
+                if (registry != null
+                    && registry.TryGetHome(pooled, out GameComponent_OmniWorkProxyRegistry.ProxyHomeRecord pooledHome)
+                    && pooledHome.homeMap != null && pooledHome.homeMap != map)
+                    continue;
+                if (!OmniWorkProxyUtility.SanitizeProxy(pooled))
+                    EnqueueProxyDisposal(pooled, ProxyDisposalReason.RepairFailed);
             }
 
             for (int i = 0; i < sleepingProxies.Count; i++)
             {
                 Pawn sleeping = sleepingProxies[i];
-                if (sleeping != null && !sleeping.Destroyed) OmniWorkProxyUtility.Sanitize(sleeping);
+                if (sleeping == null || sleeping.Destroyed || !OmniWorkProxyUtility.IsProxy(sleeping)) continue;
+                if (sleeping.HostileTo(Faction.OfPlayer) || sleeping.Downed || sleeping.Dead)
+                {
+                    EnqueueProxyDisposal(sleeping,
+                        sleeping.HostileTo(Faction.OfPlayer)
+                            ? ProxyDisposalReason.Hostile
+                            : ProxyDisposalReason.DownedDead);
+                    continue;
+                }
+                if (!OmniWorkProxyUtility.SanitizeProxy(sleeping))
+                    EnqueueProxyDisposal(sleeping, ProxyDisposalReason.RepairFailed);
             }
 
-            List<Pawn> spawned = map?.mapPawns?.AllPawns;
-            if (spawned == null) return;
-            for (int i = 0; i < spawned.Count; i++)
+            // 已部署的代理由 listerThings 收录（它们被移出了 MapPawns）；休眠舱/池记录
+            // 不在地图上。这里必须先判归属，非法代理不能先 Sanitize（会删掉归属镜像）。
+            List<Thing> spawned = map?.listerThings?.ThingsInGroup(ThingRequestGroup.Pawn);
+            if (spawned != null)
             {
-                Pawn pawn = spawned[i];
-                if (OmniWorkProxyUtility.IsProxy(pawn)) OmniWorkProxyUtility.Sanitize(pawn);
+                for (int i = 0; i < spawned.Count; i++)
+                {
+                    if (!(spawned[i] is Pawn pawn) || !OmniWorkProxyUtility.IsProxy(pawn)) continue;
+                    if (OmniWorkDiagnostics.IsRuntimeProbe(pawn)) continue;
+
+                    if (registry != null && !registry.TryGetHome(pawn, out _)
+                        && !registry.TryRestoreFromMirror(pawn))
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.Illegal);
+                        continue;
+                    }
+                    if (pawn.HostileTo(Faction.OfPlayer))
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                        continue;
+                    }
+                    if (pawn.Downed || pawn.Dead)
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                        continue;
+                    }
+                    // 归属其它图的合法驻外代理由 home map 管理，本图不做清洗。
+                    if (registry != null
+                        && registry.TryGetHome(pawn, out GameComponent_OmniWorkProxyRegistry.ProxyHomeRecord spawnedHome)
+                        && spawnedHome.homeMap != null && spawnedHome.homeMap != map)
+                        continue;
+                    if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                }
+                return;
+            }
+
+            List<Pawn> allPawns = map?.mapPawns?.AllPawns;
+            if (allPawns == null) return;
+            for (int i = 0; i < allPawns.Count; i++)
+            {
+                Pawn pawn = allPawns[i];
+                if (pawn == null || !OmniWorkProxyUtility.IsProxy(pawn)) continue;
+                if (pawn.HostileTo(Faction.OfPlayer))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                    continue;
+                }
+                if (pawn.Downed || pawn.Dead)
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                    continue;
+                }
+                if (registry != null && !registry.TryGetHome(pawn, out _)
+                    && !registry.TryRestoreFromMirror(pawn))
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.Illegal);
             }
         }
 
@@ -2537,6 +2841,7 @@ namespace FullyAutomaticOmniCrafter
             // 死亡守卫登记的软回收（档 3）：Pawn.Kill / SetDead 的前缀只登记意图，
             // 真正的状态清理与回收在这里执行（理由见 pendingDeathGuardRecoveries 的注释）。
             ProcessDeathGuardRecoveries();
+            ProcessProxyDisposals();
 
             int tick = Find.TickManager.TicksGame;
 
@@ -2555,10 +2860,16 @@ namespace FullyAutomaticOmniCrafter
             {
                 long maintStart = Stopwatch.GetTimestamp();
                 WorkFailures.Prune();
+                OmniWorkProxyDuplicateTracker.Prune(tick);
                 RemoveInvalidStations();
+                // 先分类（含敌对/无归属/感染/健康异常），再执行销毁，最后补建；
+                // 这个顺序保证本 tick 掉线的代理槽位能被同周期的 EnsureProxyCount 补上。
+                ReclaimInvalidProxies(tick);
+                ReclaimStuckDownedProxies();
+                ProcessProxyDisposals();
                 EnsureProxyCount();
                 // 长时间倒地的代理收回休眠舱（阻止倒地之外的兜底，见 ReclaimStuckDownedProxies）。
-                ReclaimStuckDownedProxies(tick);
+                // Downed/Dead 已在上面转销毁队列，这里只保留空壳以兼容旧调用顺序。
                 // 清掉代理身上残留的真空暴露实例（新增添加已被拦截，这里只处理历史残留）。
                 PurgeVacuumExposureFromProxies();
                 MaintainAbroadProxies(tick);
@@ -2798,6 +3109,19 @@ namespace FullyAutomaticOmniCrafter
             {
                 Pawn pawn = sleeping[i];
                 if (pawn == null || pawn.Destroyed || !OmniWorkProxyUtility.IsProxy(pawn)) continue;
+                if (pawn.HostileTo(Faction.OfPlayer) || pawn.Downed || pawn.Dead)
+                {
+                    EnqueueProxyDisposal(pawn,
+                        pawn.HostileTo(Faction.OfPlayer)
+                            ? ProxyDisposalReason.Hostile
+                            : ProxyDisposalReason.DownedDead);
+                    continue;
+                }
+                if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                    continue;
+                }
                 PrepareProxy(pawn);
                 registry?.Register(pawn, map, -1);
                 proxies.Add(new ProxyRecord { pawn = pawn });
@@ -2818,14 +3142,38 @@ namespace FullyAutomaticOmniCrafter
             for (int i = pawns.Count - 1; i >= 0; i--)
             {
                 if (!(pawns[i] is Pawn pawn) || !OmniWorkProxyUtility.IsProxy(pawn)) continue;
+                // 诊断探针不占池；读档遗留探针按未登记非法代理处理（用户已确认可销毁）。
+                if (OmniWorkDiagnostics.IsRuntimeProbe(pawn)) continue;
                 // 索引里查不到时，先用代理身上的 Hediff 镜像把归属救回来
                 // （索引损坏，或从旧版本存档升级上来的代理）。
                 registry?.TryRestoreFromMirror(pawn);
+                // 敌对/倒地代理优先销毁，即使它登记在其它图（驻外）也不能放行。
+                if (pawn.HostileTo(Faction.OfPlayer))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                    continue;
+                }
+                if (pawn.Downed || pawn.Dead)
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                    continue;
+                }
                 // 归属其它图的代理此刻是"驻外工作"，不能被本图收养走：否则两张图的池会互相抢夺，
                 // 并且本图的休眠舱会把不属于本池的代理深保存进来。
                 if (registry != null && registry.TryGetHome(pawn, out GameComponent_OmniWorkProxyRegistry.ProxyHomeRecord home)
                     && home.homeMap != null && home.homeMap != map)
                     continue;
+                // 未登记且无镜像 = 复制体 / 敌对生成物 / 第三方孤儿：不收养，销毁。
+                if (registry != null && !registry.TryGetHome(pawn, out _))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.Illegal);
+                    continue;
+                }
+                if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                    continue;
+                }
                 PrepareProxy(pawn);
                 registry?.Register(pawn, map, -1);
                 ProxyRecord record = new ProxyRecord { pawn = pawn };
@@ -2835,6 +3183,7 @@ namespace FullyAutomaticOmniCrafter
             // 读档恢复后按槽位制整体重排：旧存档中从 1 起算的编号会被纠正为 0..N-1。
             RenumberProxies();
             WakePumpNow();
+            ProcessProxyDisposals();
         }
 
         private void RemoveInvalidStations()
@@ -2902,6 +3251,10 @@ namespace FullyAutomaticOmniCrafter
                     removedInvalid++;
                     continue;
                 }
+
+                // 已登记销毁的代理本 tick 由 ProcessProxyDisposals 处理；
+                // 这里必须保留记录，否则 ForceDestroy 找不到 pool 组件来停 Job。
+                if (IsPendingProxyDisposal(pawn)) continue;
 
                 // 代理已死但未被销毁（第三方直呼 SetDead、异常读档等）：死亡的代理不再是可用的
                 // 池成员，必须连尸体一起清掉并让池补建，否则会留下永久占位的僵尸槽位，并且尸体会
@@ -2983,6 +3336,7 @@ namespace FullyAutomaticOmniCrafter
             {
                 ProxyRecord record = proxies[i];
                 if (record.issuedJob != null) continue;
+                if (IsPendingProxyDisposal(record.pawn)) continue;
                 registry?.Unregister(record.pawn);
                 OmniWorkProxyUtility.Unassign(record.pawn);
                 if (record.pawn != null && !record.pawn.Destroyed)
@@ -3112,8 +3466,213 @@ namespace FullyAutomaticOmniCrafter
         // 就地 DeSpawn 会让后续 Toil 读到 null 的 pawn.MapHeld（项目此前已踩过这个坑）。
         private readonly List<Pawn> pendingDeathGuardRecoveries = new List<Pawn>();
 
-        /// <summary>代理持续倒地多久（tick）后收回休眠舱。</summary>
-        private const int DownedReclaimTicks = 600;
+        // ── 非法代理销毁队列（复制体 / 敌对 / 无归属 / 倒地或死亡 / 修复失败）──
+        // 复制体在 Notify_DuplicatedFrom 时尚未 Spawn、没有 Map，不能就地销毁；
+        // 统一在 SpawnSetup 或维护周期登记，下一 tick 栈执行。队列不存档。
+        private readonly List<Pawn> pendingProxyDisposals = new List<Pawn>();
+        private readonly Dictionary<Pawn, ProxyDisposalReason> pendingProxyDisposalReasons =
+            new Dictionary<Pawn, ProxyDisposalReason>();
+
+        internal bool IsPendingProxyDisposal(Pawn pawn)
+        {
+            return pawn != null && pendingProxyDisposalReasons.ContainsKey(pawn);
+        }
+
+        internal void EnqueueProxyDisposal(Pawn pawn, ProxyDisposalReason reason)
+        {
+            if (pawn == null || pawn.Destroyed) return;
+            if (pendingProxyDisposalReasons.ContainsKey(pawn)) return;
+            pendingProxyDisposalReasons[pawn] = reason;
+            pendingProxyDisposals.Add(pawn);
+        }
+
+        /// <summary>
+        /// SpawnSetup 时的快速分类。返回 true 表示已登记销毁，调用方必须停止后续收养/登记。
+        /// 合法代理（含跨层）返回 false，由原有路径继续处理。
+        /// </summary>
+        internal bool HandleProxySpawn(Pawn pawn, Map spawnMap,
+            GameComponent_OmniWorkProxyRegistry registry)
+        {
+            if (pawn == null || spawnMap == null) return false;
+            if (OmniWorkProxyDuplicateTracker.TryTake(pawn))
+            {
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.Duplicate);
+                return true;
+            }
+            if (pawn.HostileTo(Faction.OfPlayer))
+            {
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                return true;
+            }
+            if (registry == null) return false;
+            if (registry.TryGetHome(pawn, out _)) return false;
+            if (registry.TryRestoreFromMirror(pawn)) return false;
+            EnqueueProxyDisposal(pawn, ProxyDisposalReason.Illegal);
+            return true;
+        }
+
+        /// <summary>
+        /// 维护周期：本图所有“不属于任何池”的代理、敌对代理、倒地/死亡代理，
+        /// 以及池内健康异常的代理。池内代理不在 MapPawns 中，必须单独遍历 proxies。
+        /// </summary>
+        private void ReclaimInvalidProxies(int tick)
+        {
+            GameComponent_OmniWorkProxyRegistry registry = GameComponent_OmniWorkProxyRegistry.Instance;
+
+            List<Thing> things = map?.listerThings?.ThingsInGroup(ThingRequestGroup.Pawn);
+            if (things != null)
+            {
+                for (int i = 0; i < things.Count; i++)
+                {
+                    if (!(things[i] is Pawn pawn) || !OmniWorkProxyUtility.IsProxy(pawn)) continue;
+                    // 诊断探针不占池、不注册，不能被“未登记即销毁”误杀。
+                    if (OmniWorkDiagnostics.IsRuntimeProbe(pawn)) continue;
+                    // 池内代理由下面的 proxies 循环处理，避免同 tick 重复分类。
+                    if (FindProxyRecord(pawn) != null) continue;
+
+                    if (pawn.HostileTo(Faction.OfPlayer))
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                        continue;
+                    }
+                    if (pawn.Downed || pawn.Dead)
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                        continue;
+                    }
+                    if (registry != null && !registry.TryGetHome(pawn, out _)
+                        && !registry.TryRestoreFromMirror(pawn))
+                    {
+                        EnqueueProxyDisposal(pawn, ProxyDisposalReason.Illegal);
+                    }
+                }
+            }
+
+            for (int i = 0; i < proxies.Count; i++)
+            {
+                Pawn pawn = proxies[i]?.pawn;
+                if (pawn == null || pawn.Destroyed) continue;
+                if (IsPendingProxyDisposal(pawn)) continue;
+
+                // 敌对/倒地优先销毁，即使它登记在其它图（驻外）也不能放行。
+                if (pawn.HostileTo(Faction.OfPlayer))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                    continue;
+                }
+                if (pawn.Downed || pawn.Dead)
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                    continue;
+                }
+                // 跨层合法代理：不归本图池管理，不在这里召回/销毁。
+                if (registry != null
+                    && registry.TryGetHome(pawn, out GameComponent_OmniWorkProxyRegistry.ProxyHomeRecord home)
+                    && home.homeMap != null && home.homeMap != map)
+                    continue;
+
+                // 感染兜底：A1-A4 已拦截新增，这里处理旧存档/第三方直写。
+                if (ModsConfig.AnomalyActive && HediffDefOf.MetalhorrorImplant != null
+                    && pawn.health != null
+                    && pawn.health.hediffSet.HasHediff(HediffDefOf.MetalhorrorImplant))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                    continue;
+                }
+                if (OmniWorkProxyUtility.HasHealthIssue(pawn))
+                {
+                    // 入舱修复为主路径；修复失败会在 PutProxyToSleep 内转入销毁队列。
+                    ForceSleep(pawn);
+                }
+            }
+        }
+
+        /// <summary>
+        /// 执行销毁队列。必须在 tick 栈里调用：复制体可能正处在 SpawnSetup/Spawn 的调用链上，
+        /// 就地 DeSpawn/Destroy 会让后续 Toil 或 Lord 逻辑读到 null Map。
+        /// </summary>
+        private void ProcessProxyDisposals()
+        {
+            if (pendingProxyDisposals.Count == 0) return;
+            GameComponent_OmniWorkProxyRegistry registry = GameComponent_OmniWorkProxyRegistry.Instance;
+
+            for (int i = 0; i < pendingProxyDisposals.Count; i++)
+            {
+                Pawn pawn = pendingProxyDisposals[i];
+                pendingProxyDisposalReasons.TryGetValue(pawn, out ProxyDisposalReason reason);
+                if (pawn == null || pawn.Destroyed)
+                {
+                    pendingProxyDisposalReasons.Remove(pawn);
+                    continue;
+                }
+                if (!OmniWorkProxyUtility.IsProxy(pawn))
+                {
+                    pendingProxyDisposalReasons.Remove(pawn);
+                    continue;
+                }
+
+                // 复制体/敌对/非法：如果这一 tick 内已经被合法登记（例如镜像自愈成功），
+                // 则不再销毁，避免和 RecoverExistingThings/registry 的恢复路径打架。
+                if (reason == ProxyDisposalReason.Duplicate
+                    || reason == ProxyDisposalReason.Hostile
+                    || reason == ProxyDisposalReason.Illegal)
+                {
+                    // 入队前的分类路径已经先试过镜像恢复；这里只复核 registry 的最终归属，
+                    // 避免在销毁阶段再次 Register 出一个没有 ProxyRecord 的“孤儿池成员”。
+                    bool legal = registry != null
+                                 && !pawn.HostileTo(Faction.OfPlayer)
+                                 && registry.TryGetHome(pawn, out _);
+                    if (legal)
+                    {
+                        pendingProxyDisposalReasons.Remove(pawn);
+                        continue;
+                    }
+                }
+
+                // 休眠舱内的记录必须先移除，ForceDestroy 只做 holdingOwner.Remove，
+                // 不会递减 sleepProxyCount，否则计数会永久偏高。
+                if (sleepingProxies.Contains(pawn))
+                {
+                    sleepingProxies.Remove(pawn);
+                    if (sleepProxyCount > 0) sleepProxyCount--;
+                }
+
+                OmniWorkProxyUtility.ClearLordMembership(pawn);
+                OmniWorkProxyUtility.ReleaseAllHeldThings(pawn);
+                try
+                {
+                    registry?.ForceDestroy(pawn);
+                }
+                catch (Exception error)
+                {
+                    Log.ErrorOnce("[OmniWorkstation] ForceDestroy invalid proxy failed: " + error,
+                        Gen.HashCombineInt(pawn.thingIDNumber, 55821034));
+                }
+
+                if (!pawn.Destroyed)
+                {
+                    if (Find.WorldPawns != null && Find.WorldPawns.Contains(pawn))
+                        Find.WorldPawns.RemovePawn(pawn);
+                    if (!pawn.Destroyed
+                        && (Find.WorldPawns == null || !Find.WorldPawns.Contains(pawn)))
+                    {
+                        try
+                        {
+                            pawn.Discard();
+                        }
+                        catch (Exception error)
+                        {
+                            Log.ErrorOnce("[OmniWorkstation] failed to discard invalid proxy: " + error,
+                                Gen.HashCombineInt(pawn.thingIDNumber, 44102917));
+                        }
+                    }
+                }
+                pendingProxyDisposalReasons.Remove(pawn);
+            }
+
+            pendingProxyDisposals.Clear();
+            pendingProxyDisposalReasons.Clear();
+        }
 
         /// <summary>登记"该代理刚被拦下一次死亡 / 置死"（去重；只在主线程调用）。</summary>
         internal void RequestDeathGuardRecovery(Pawn pawn)
@@ -3143,9 +3702,15 @@ namespace FullyAutomaticOmniCrafter
                 record.station = null;
                 OmniWorkProxyUtility.Unassign(pawn);
                 // 致死来源必须清掉（例如真空暴露 hediff），否则每个 tick 都会再次触发判死。
-                OmniWorkProxyUtility.Sanitize(pawn);
+                // 修复失败（仍缺部位 / 倒地 / 死亡）不再强行入睡，转销毁队列。
+                if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                    continue;
+                }
                 record.needsSanitize = false;
                 OmniWorkProxyUtility.ClearDownedState(pawn);
+                OmniWorkProxyUtility.ClearLordMembership(pawn);
                 PutProxyToSleep(record);
             }
             pendingDeathGuardRecoveries.Clear();
@@ -3158,31 +3723,15 @@ namespace FullyAutomaticOmniCrafter
         /// 状态或第三方直写 healthState 的情形。代理不在殖民者列表里，不会被原版的救援 / 医疗
         /// 流程照顾，不主动回收就会永久占住一个槽位。
         /// </summary>
-        private void ReclaimStuckDownedProxies(int tick)
+        private void ReclaimStuckDownedProxies()
         {
             for (int i = 0; i < proxies.Count; i++)
             {
                 ProxyRecord record = proxies[i];
                 Pawn pawn = record.pawn;
-                if (pawn == null || pawn.Destroyed || !pawn.Downed)
-                {
-                    record.downedSinceTick = -1;
-                    continue;
-                }
-                if (record.downedSinceTick < 0)
-                {
-                    record.downedSinceTick = tick;
-                    continue;
-                }
-                if (tick - record.downedSinceTick < DownedReclaimTicks) continue;
-
-                if (record.issuedJob != null) StopIssuedJob(record);
-                record.station = null;
-                OmniWorkProxyUtility.Unassign(pawn);
-                OmniWorkProxyUtility.ClearDownedState(pawn);
-                record.needsSanitize = true;
-                PutProxyToSleep(record);
-                record.downedSinceTick = -1;
+                if (pawn == null || pawn.Destroyed || !pawn.Downed) continue;
+                // 用户口径：Downed/Dead 一律视为残缺并销毁重建，不再区分持续时间。
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
             }
         }
 
@@ -3698,6 +4247,28 @@ namespace FullyAutomaticOmniCrafter
             Pawn pawn = record?.pawn;
             if (pawn == null || pawn.Destroyed) return;
 
+            // 入舱是主修复路径：每次入舱都完整修复，而不是等 needsSanitize。
+            // 先剔除无法原地恢复的状态，避免把它们带进休眠舱。
+            if (pawn.HostileTo(Faction.OfPlayer))
+            {
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.Hostile);
+                return;
+            }
+            if (pawn.Downed || pawn.Dead)
+            {
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.DownedDead);
+                return;
+            }
+            if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+            {
+                EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                return;
+            }
+            record.needsSanitize = false;
+
+            // 代理不应属于任何 Lord；入舱前主动退出，覆盖第三方把它塞进婚礼/远行队的情况。
+            OmniWorkProxyUtility.ClearLordMembership(pawn);
+
             if (record.station != null && stationStates.TryGetValue(record.station, out StationRuntime runtime))
             {
                 if (runtime.probePawn == pawn)
@@ -3715,11 +4286,7 @@ namespace FullyAutomaticOmniCrafter
             }
 
             // 工作会话结束:入舱前统一恢复干净状态,取代原"每 250 tick 全员清洗"的周期任务。
-            if (record.needsSanitize)
-            {
-                record.needsSanitize = false;
-                OmniWorkProxyUtility.Sanitize(pawn);
-            }
+            // 状态与健康修复已在方法开头完成；这里只负责结束 Job 与释放随身物品。
 
             // 原版无工作时通常会启动 Wait/GotoWander；入舱前明确结束，避免保存一个冻结 Job。
             if (pawn.CurJob != null)
@@ -3764,10 +4331,15 @@ namespace FullyAutomaticOmniCrafter
                 if (!pawn.Spawned) return false;
                 // PawnComponentsUtility 会在出舱生成时重建 Need 等组件，必须再次清理。
                 pawn.mindState.Active = false;
-                OmniWorkProxyUtility.Sanitize(pawn);
+                if (!OmniWorkProxyUtility.SanitizeProxy(pawn))
+                {
+                    EnqueueProxyDisposal(pawn, ProxyDisposalReason.RepairFailed);
+                    return false;
+                }
                 // 出舱前清掉任何残留的倒地状态：代理不会被原版救援 / 医疗照顾，
                 // 带着 Down 状态出舱就等于永久占住一个槽位。
                 OmniWorkProxyUtility.ClearDownedState(pawn);
+                OmniWorkProxyUtility.ClearLordMembership(pawn);
                 map.mapPawns.DeRegisterPawn(pawn);
                 wakeProxyCount++;
             }
@@ -4449,7 +5021,10 @@ namespace FullyAutomaticOmniCrafter
         public static void Postfix(Pawn __instance, Map map)
         {
             if (!OmniWorkProxyUtility.IsProxy(__instance)) return;
+            if (OmniWorkDiagnostics.IsRuntimeProbe(__instance)) return;
             GameComponent_OmniWorkProxyRegistry registry = GameComponent_OmniWorkProxyRegistry.Instance;
+            MapComponent_OmniWorkstation manager = map?.GetComponent<MapComponent_OmniWorkstation>();
+            if (manager != null && manager.HandleProxySpawn(__instance, map, registry)) return;
             if (registry == null) return;
             registry.NotifySpawned(__instance, map);
             registry.VerifyMirror(__instance);
