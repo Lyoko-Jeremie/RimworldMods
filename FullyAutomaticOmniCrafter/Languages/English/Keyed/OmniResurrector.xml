@@ -42,7 +42,7 @@
   <OmniResurrector_ContextUnregister>Unregister {0} (registered)</OmniResurrector_ContextUnregister>
   <OmniResurrector_ContextRegistered>{0} has been registered to the Omni Resurrector</OmniResurrector_ContextRegistered>
   <OmniResurrector_ContextUnregistered>{0} has been unregistered from the Omni Resurrector</OmniResurrector_ContextUnregistered>
-  <OmniResurrector_ExcludedNotice>Work proxies and work judges cannot be resurrected. Artificial maids are managed by another system and cannot be registered or resurrected.</OmniResurrector_ExcludedNotice>
+  <OmniResurrector_ExcludedNotice>Work proxies cannot be resurrected. Artificial maids are managed by another system and cannot be registered or resurrected.</OmniResurrector_ExcludedNotice>
   <OmniResurrector_ManagedByOther>Managed elsewhere</OmniResurrector_ManagedByOther>
   <OmniResurrector_ManagedByOtherTip>This pawn is managed by another system (not the Omni Resurrector) and cannot be registered or resurrected here.</OmniResurrector_ManagedByOtherTip>
   <OmniResurrector_ManagedByOtherContext>Cannot register {0}: managed elsewhere</OmniResurrector_ManagedByOtherContext>
