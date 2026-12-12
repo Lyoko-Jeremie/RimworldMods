@@ -10,7 +10,9 @@
         <label>food tablecloth</label>
         <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection. A miraculous tablecloth from the future that endlessly produces whatever food you set, and the food on it never spoils.\n\nEating near it never causes the "ate without table" mood penalty.</description>
         <thingClass>OuterrealmTech_Doraemon.Building_FoodTablecloth</thingClass>
-        <designationCategory>OuterrealmTech_Doraemon_Category</designationCategory>
+<!--    暂时放到超维科技分类，后续数量多了再单独成一类    -->
+<!--        <designationCategory>OuterrealmTech_Doraemon_Category</designationCategory>-->
+        <designationCategory>OmniCrafter_Category</designationCategory>
         <designatorDropdown>OT_Doraemon_FoodTableclothGroup</designatorDropdown>
         <uiIconPath>Things/Building/Doraemon/FoodTablecloth</uiIconPath>
 
