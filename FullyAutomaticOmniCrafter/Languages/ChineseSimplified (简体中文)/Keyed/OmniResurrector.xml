@@ -42,4 +42,8 @@
   <OmniResurrector_ContextUnregister>取消登记 {0}（已登记）</OmniResurrector_ContextUnregister>
   <OmniResurrector_ContextRegistered>已将 {0} 登记到万能重生平台</OmniResurrector_ContextRegistered>
   <OmniResurrector_ContextUnregistered>已取消 {0} 的登记</OmniResurrector_ContextUnregistered>
+  <OmniResurrector_ExcludedNotice>工作代理与工作判官不在可复活范围内；人造人女仆由其他来源管理，无法登记或复活。</OmniResurrector_ExcludedNotice>
+  <OmniResurrector_ManagedByOther>由其他来源管理</OmniResurrector_ManagedByOther>
+  <OmniResurrector_ManagedByOtherTip>该Pawn由其他来源管理（非万能重生平台），无法在此登记或复活。</OmniResurrector_ManagedByOtherTip>
+  <OmniResurrector_ManagedByOtherContext>无法登记 {0}：该Pawn由其他来源管理</OmniResurrector_ManagedByOtherContext>
 </LanguageData>

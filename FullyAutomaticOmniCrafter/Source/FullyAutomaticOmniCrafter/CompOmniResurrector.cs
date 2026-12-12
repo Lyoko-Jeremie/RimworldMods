@@ -97,6 +97,11 @@ namespace FullyAutomaticOmniCrafter
             {
                 return false;
             }
+            // 工作代理/判官与人造人女仆不可复活（界面已过滤，这里做防御性拒绝，避免其它调用路径绕过）。
+            if (OmniResurrectorExclusion.IsNotResurrectable(pawn))
+            {
+                return false;
+            }
             PowerNet net = parent.GetComp<CompPowerTrader>()?.PowerNet;
             if (!OmniPowerNetUtility.CanDeductFromPowerNet(net, Props.energyCostWd, out _, Props.allowInfiniteGenerator))
             {
@@ -218,6 +223,81 @@ namespace FullyAutomaticOmniCrafter
                 {
                     pawn.health.AddHediff(psychosis);
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// 万能重生平台的目标排除规则。
+    /// 1) 工作代理与工作判官：必须属于工作站池，重生会产生未登记、镜像不一致的代理实体，
+    ///    因此所有入口（列表、登记菜单、复活接口）一律不展示、不处理。
+    /// 2) 人造人女仆（OuterrealmTechRobot）：由该 mod 自身的修复与备份体系管理，不能登记也不能复活，
+    ///    但仍显示，并单独提示"由其他来源管理"。
+    /// 女仆判定不做程序集/类型引用，只用 defName 惰性解析一次后做引用比较（O(1) 且无反射），
+    /// 因此该 mod 不存在、未启用或缺少 HAR 时判据自动失效，不产生任何硬依赖。
+    /// </summary>
+    public static class OmniResurrectorExclusion
+    {
+        private static bool maidDefsResolved;
+        private static ThingDef maidRace;
+        private static PawnKindDef maidKind;
+
+        /// <summary>工作代理或工作判官：任何入口都不显示、不处理。</summary>
+        public static bool IsFullyExcluded(Pawn pawn)
+        {
+            if (pawn == null || pawn.kindDef == null)
+            {
+                return false;
+            }
+            PawnKindDef proxy = OmniWorkstationDefOf.FAOC_OmniWorkProxy;
+            if (proxy != null && pawn.kindDef == proxy)
+            {
+                return true;
+            }
+            PawnKindDef judge = OmniWorkstationDefOf.FAOC_OmniJudge;
+            return judge != null && pawn.kindDef == judge;
+        }
+
+        /// <summary>人造人女仆：仍显示，但不可登记、不可复活（由其他来源管理）。</summary>
+        public static bool IsArtificialMaid(Pawn pawn)
+        {
+            if (pawn == null)
+            {
+                return false;
+            }
+            EnsureMaidDefsResolved();
+            if (maidRace != null && pawn.def == maidRace)
+            {
+                return true;
+            }
+            return maidKind != null && pawn.kindDef == maidKind;
+        }
+
+        /// <summary>是否不可作为重生平台的目标（工作代理/判官 + 人造人女仆）。</summary>
+        public static bool IsNotResurrectable(Pawn pawn)
+        {
+            return IsFullyExcluded(pawn) || IsArtificialMaid(pawn);
+        }
+
+        /// <summary>
+        /// 惰性解析女仆 mod 的 race/kind 引用，只解析一次。
+        /// 解析失败时不置"已解析"标记，避免 Def 库尚未初始化时被永久判定为不存在。
+        /// </summary>
+        private static void EnsureMaidDefsResolved()
+        {
+            if (maidDefsResolved)
+            {
+                return;
+            }
+            try
+            {
+                maidRace = DefDatabase<ThingDef>.GetNamedSilentFail("ArtificialMaid");
+                maidKind = DefDatabase<PawnKindDef>.GetNamedSilentFail("ArtificialMaidKind");
+                maidDefsResolved = true;
+            }
+            catch (System.Exception)
+            {
+                // Def 库尚未初始化：保持未解析状态，下次调用再试。
             }
         }
     }

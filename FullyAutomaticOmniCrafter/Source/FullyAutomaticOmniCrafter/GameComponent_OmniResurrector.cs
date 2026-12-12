@@ -42,6 +42,11 @@ namespace FullyAutomaticOmniCrafter
             {
                 return;
             }
+            // 工作代理/判官与人造人女仆不属于重生平台，拒绝登记（防御性校验，界面入口已过滤）。
+            if (OmniResurrectorExclusion.IsNotResurrectable(pawn))
+            {
+                return;
+            }
             sourceComp.AddSource(pawn);
         }
 
@@ -58,13 +63,38 @@ namespace FullyAutomaticOmniCrafter
         }
 
         /// <summary>
-        /// 清理失效登记：Pawn 已被回收（Discarded）或为 null 时移除。
+        /// 清理失效登记：Pawn 已被回收（Discarded）或为 null 时移除；
+        /// 被排除的目标（工作代理/判官、人造人女仆）同时清出并解除 GC 保护。
         /// 登记列表允许包含存活的 Pawn（预约保护），因此不要求 Pawn 死亡。
         /// 在打开复活控制界面时调用一次即可。
         /// </summary>
         public void CleanupInvalid()
         {
-            sourceComp.pawnSources.RemoveAll(p => p == null || p.Discarded);
+            List<Pawn> list = sourceComp.pawnSources;
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                Pawn p = list[i];
+                if (p == null || p.Discarded)
+                {
+                    // 已被回收：WorldPawns 侧可能已无来源记录，直接从列表移除即可。
+                    list.RemoveAt(i);
+                    continue;
+                }
+                if (!OmniResurrectorExclusion.IsNotResurrectable(p))
+                {
+                    continue;
+                }
+                // 未回收的登记项必定在 sourcedPawns 中（Register 与读档登记都会 AddPawnSource），
+                // 但 RemovePawnSources 对缺失 key 会抛 KeyNotFoundException，因此仍先确认一次。
+                if (Find.WorldPawns != null && Find.WorldPawns.PawnSourced(p))
+                {
+                    Unregister(p);
+                }
+                else
+                {
+                    list.RemoveAt(i);
+                }
+            }
         }
 
         public override void ExposeData()
@@ -78,7 +108,10 @@ namespace FullyAutomaticOmniCrafter
                 {
                     sourceComp.pawnSources = new List<Pawn>();
                 }
-                sourceComp.pawnSources.RemoveAll(p => p == null || p.Discarded);
+                // 读档即清理失效项与被排除项。此处在重新 AddPawnSource 之前执行，
+                // 被清理的 Pawn 从未进入 sourcedPawns，不会留下悬空的来源条目。
+                sourceComp.pawnSources.RemoveAll(p => p == null || p.Discarded
+                    || OmniResurrectorExclusion.IsNotResurrectable(p));
                 // 读档后 sourcedPawns 字典已丢失，需要重新登记以恢复 GC 保护。
                 foreach (Pawn p in sourceComp.pawnSources)
                 {

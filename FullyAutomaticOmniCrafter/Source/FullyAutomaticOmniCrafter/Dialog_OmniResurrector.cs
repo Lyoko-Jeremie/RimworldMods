@@ -97,6 +97,11 @@ namespace FullyAutomaticOmniCrafter
                 {
                     continue;
                 }
+                // 工作代理/判官不属于重生范围（必须留在工作站池中），彻底不显示。
+                if (OmniResurrectorExclusion.IsFullyExcluded(p))
+                {
+                    continue;
+                }
                 if (!MatchesFilters(p) || !MatchesSearch(p))
                 {
                     continue;
@@ -222,6 +227,12 @@ namespace FullyAutomaticOmniCrafter
             Checkbox(new Rect(inRect.width / 2f, y, inRect.width / 2f, 30f), "OmniResurrector_OnlyRegistered", ref showRegisteredOnly, ref changed);
             y += 35f;
 
+            // 排除范围说明：工作代理/判官不显示；人造人女仆显示但由其他来源管理。
+            Text.Font = GameFont.Tiny;
+            Widgets.Label(new Rect(0f, y, inRect.width, 20f), "OmniResurrector_ExcludedNotice".Translate());
+            Text.Font = GameFont.Small;
+            y += 22f;
+
             if (changed)
             {
                 UpdateCache();
@@ -289,6 +300,8 @@ namespace FullyAutomaticOmniCrafter
         {
             GameComponent_OmniResurrector mgr = GameComponent_OmniResurrector.Instance;
             bool registered = mgr != null && mgr.Registered.Contains(pawn);
+            // 人造人女仆由 OuterrealmTechRobot 自身的修复/备份体系管理，只能显示不能操作。
+            bool maid = OmniResurrectorExclusion.IsArtificialMaid(pawn);
 
             // 已登记行高亮。
             if (registered)
@@ -330,15 +343,29 @@ namespace FullyAutomaticOmniCrafter
             Text.Font = GameFont.Small;
             Widgets.Label(new Rect(rowRect.x + 42f, rowRect.y + 4f, 320f, 22f), nameLine);
 
-            // 第二行：类型 + 尸体状态。
+            // 第二行：类型 + 尸体状态（人造人女仆追加"由其他来源管理"提示）。
             string infoLine = GetKindLabel(pawn) + "  " + GetCorpseInfo(pawn);
+            if (maid)
+            {
+                infoLine += "  " + "OmniResurrector_ManagedByOther".Translate();
+            }
             Text.Font = GameFont.Tiny;
-            Widgets.Label(new Rect(rowRect.x + 42f, rowRect.y + 24f, 320f, 18f), infoLine);
+            Widgets.Label(new Rect(rowRect.x + 42f, rowRect.y + 24f, rowRect.width - 42f - 200f, 18f), infoLine);
             Text.Font = GameFont.Small;
 
             // 操作按钮。
             Rect registerBtn = new Rect(rowRect.xMax - 190f, rowRect.y + 7f, 88f, 32f);
             Rect resurrectBtn = new Rect(rowRect.xMax - 96f, rowRect.y + 7f, 88f, 32f);
+
+            if (maid)
+            {
+                // 直接禁用登记与复活，并用 tooltip 单独说明原因。
+                Widgets.ButtonText(registerBtn, "OmniResurrector_ButtonRegister".Translate(), active: false);
+                TooltipHandler.TipRegion(registerBtn, "OmniResurrector_ManagedByOtherTip".Translate());
+                Widgets.ButtonText(resurrectBtn, "OmniResurrector_ButtonResurrect".Translate(), active: false);
+                TooltipHandler.TipRegion(resurrectBtn, "OmniResurrector_ManagedByOtherTip".Translate());
+                return;
+            }
 
             if (registered)
             {

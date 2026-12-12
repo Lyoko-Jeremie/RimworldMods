@@ -47,6 +47,20 @@ namespace FullyAutomaticOmniCrafter
                 {
                     continue;
                 }
+                // 工作代理/判官必须留在工作站池中，登记入口完全不显示。
+                if (OmniResurrectorExclusion.IsFullyExcluded(pawn))
+                {
+                    continue;
+                }
+                // 人造人女仆由其他来源管理：显示一条不可点击的提示项，不提供登记。
+                if (OmniResurrectorExclusion.IsArtificialMaid(pawn))
+                {
+                    yield return new FloatMenuOption(
+                        "OmniResurrector_ManagedByOtherContext".Translate(pawn.LabelCap),
+                        null,
+                        MenuOptionPriority.High);
+                    continue;
+                }
                 bool registered = mgr != null && mgr.Registered.Contains(pawn);
                 string label = registered
                     ? "OmniResurrector_ContextUnregister".Translate(pawn.LabelCap)
