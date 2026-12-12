@@ -38,6 +38,8 @@ i18n语言目录在 `Languages` ，源代码中需要参与显示的硬编码字
 
 ## 代码规范
 
+修改本项目源码时需要查看 @Source/FullyAutomaticOmniCrafter/AGENTS.md 文件中的规范
+
 ### 注释
 注释以中文编写
 
