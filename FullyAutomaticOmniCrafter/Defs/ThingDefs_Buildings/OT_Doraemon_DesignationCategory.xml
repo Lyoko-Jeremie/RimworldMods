@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <Defs>
 
-    <DesignationCategoryDef>
-        <defName>OuterrealmTech_Doraemon_Category</defName>
-        <label>Doraemon Gadgets</label>
-        <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection.</description>
-        <order>760</order>
-    </DesignationCategoryDef>
+<!--    暂时放到超维科技分类 OmniCrafter_Category ，后续数量多了再单独成一类    -->
+<!--    <DesignationCategoryDef>-->
+<!--        <defName>OuterrealmTech_Doraemon_Category</defName>-->
+<!--        <label>Doraemon Gadgets</label>-->
+<!--        <description>Part of the OuterrealmTech 22nd-Century Doraemon Nostalgia Collection.</description>-->
+<!--        <order>760</order>-->
+<!--    </DesignationCategoryDef>-->
 
 </Defs>
