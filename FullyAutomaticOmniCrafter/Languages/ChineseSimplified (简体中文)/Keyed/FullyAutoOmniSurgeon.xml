@@ -137,4 +137,39 @@
   <FullyAutoOmniSurgeon_NoPrimaryIdeo>玩家派系当前没有可用的主意识形态。</FullyAutoOmniSurgeon_NoPrimaryIdeo>
   <FullyAutoOmniSurgeon_AlreadyPrimaryIdeo>舱内对象已经信奉玩家的主意识形态。</FullyAutoOmniSurgeon_AlreadyPrimaryIdeo>
   <FullyAutoOmniSurgeon_IdeoRewritten>{0} 的意识形态已重塑为“{1}”。</FullyAutoOmniSurgeon_IdeoRewritten>
+  <FullyAutoOmniSurgeon_OpenMentalStateEditor>修改精神状态</FullyAutoOmniSurgeon_OpenMentalStateEditor>
+  <FullyAutoOmniSurgeon_OpenMentalStateEditorDesc>查看并修改舱内对象当前的精神状态，可解除当前精神崩溃或强制启动指定的精神状态。</FullyAutoOmniSurgeon_OpenMentalStateEditorDesc>
+  <FullyAutoOmniSurgeon_MentalStateEditorTitle>精神状态编辑: {0}</FullyAutoOmniSurgeon_MentalStateEditorTitle>
+  <FullyAutoOmniSurgeon_MentalStateCurrentLabel>当前精神状态: {0}</FullyAutoOmniSurgeon_MentalStateCurrentLabel>
+  <FullyAutoOmniSurgeon_MentalStateNone>无</FullyAutoOmniSurgeon_MentalStateNone>
+  <FullyAutoOmniSurgeon_MentalStateRecover>解除当前精神状态</FullyAutoOmniSurgeon_MentalStateRecover>
+  <FullyAutoOmniSurgeon_MentalStateRecovered>已解除 {0} 的精神状态。</FullyAutoOmniSurgeon_MentalStateRecovered>
+  <FullyAutoOmniSurgeon_MentalStateRecoverFailed>解除精神状态时发生错误（详见日志）。</FullyAutoOmniSurgeon_MentalStateRecoverFailed>
+  <FullyAutoOmniSurgeon_MentalStateAlreadyNone>{0} 当前没有精神状态。</FullyAutoOmniSurgeon_MentalStateAlreadyNone>
+  <FullyAutoOmniSurgeon_MentalStateSearch>搜索</FullyAutoOmniSurgeon_MentalStateSearch>
+  <FullyAutoOmniSurgeon_MentalStateListTitle>可选精神状态</FullyAutoOmniSurgeon_MentalStateListTitle>
+  <FullyAutoOmniSurgeon_MentalStateDetailsTitle>详细信息</FullyAutoOmniSurgeon_MentalStateDetailsTitle>
+  <FullyAutoOmniSurgeon_MentalStateSelectPrompt>请选择左侧的精神状态。</FullyAutoOmniSurgeon_MentalStateSelectPrompt>
+  <FullyAutoOmniSurgeon_MentalStateAggro>攻击性</FullyAutoOmniSurgeon_MentalStateAggro>
+  <FullyAutoOmniSurgeon_MentalStateExtreme>极端崩溃</FullyAutoOmniSurgeon_MentalStateExtreme>
+  <FullyAutoOmniSurgeon_MentalStateStopsJobs>停止当前工作</FullyAutoOmniSurgeon_MentalStateStopsJobs>
+  <FullyAutoOmniSurgeon_MentalStateRecoveryMtb>自然恢复间隔</FullyAutoOmniSurgeon_MentalStateRecoveryMtb>
+  <FullyAutoOmniSurgeon_MentalStateDays>{0} 天</FullyAutoOmniSurgeon_MentalStateDays>
+  <FullyAutoOmniSurgeon_Yes>是</FullyAutoOmniSurgeon_Yes>
+  <FullyAutoOmniSurgeon_No>否</FullyAutoOmniSurgeon_No>
+  <FullyAutoOmniSurgeon_MentalStateForceNote>注意：此操作会强制启动所选精神状态；若其自然发生条件不满足（例如缺少目标或物品），它可能会在下一个 tick 立即恢复。</FullyAutoOmniSurgeon_MentalStateForceNote>
+  <FullyAutoOmniSurgeon_MentalStateStart>启动该精神状态</FullyAutoOmniSurgeon_MentalStateStart>
+  <FullyAutoOmniSurgeon_MentalStateStartConfirm>将为 {0} 启动精神状态「{1}」。若对象仍在医疗改造仓内，会先被弹出舱外。确认继续？</FullyAutoOmniSurgeon_MentalStateStartConfirm>
+  <FullyAutoOmniSurgeon_MentalStateStarted>已为 {0} 启动精神状态：{1}。</FullyAutoOmniSurgeon_MentalStateStarted>
+  <FullyAutoOmniSurgeon_MentalStateStartFailed>无法为 {0} 启动精神状态：{1}。</FullyAutoOmniSurgeon_MentalStateStartFailed>
+  <FullyAutoOmniSurgeon_MentalStateStartError>启动精神状态时发生错误（详见日志）。</FullyAutoOmniSurgeon_MentalStateStartError>
+  <FullyAutoOmniSurgeon_MentalStateAlreadyIn>该对象已处于该精神状态。</FullyAutoOmniSurgeon_MentalStateAlreadyIn>
+  <FullyAutoOmniSurgeon_MentalStateEjectFailed>无法将对象移出医疗改造仓，无法启动精神状态。</FullyAutoOmniSurgeon_MentalStateEjectFailed>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedDead>对象已死亡，无法启动精神状态。</FullyAutoOmniSurgeon_MentalStateUnsupportedDead>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind>该对象没有可用的精神状态处理器。</FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedUnknown>无效的精神状态。</FullyAutoOmniSurgeon_MentalStateUnsupportedUnknown>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedSocialFighting>该精神状态需要另一个战斗目标，无法在此直接启动。</FullyAutoOmniSurgeon_MentalStateUnsupportedSocialFighting>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedIdeo>该对象没有意识形态，无法启动该精神状态。</FullyAutoOmniSurgeon_MentalStateUnsupportedIdeo>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedMutant>该对象为变异体，无法进入精神状态。</FullyAutoOmniSurgeon_MentalStateUnsupportedMutant>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedDowned>该对象处于倒地状态，该精神状态会立即恢复，无法保持。</FullyAutoOmniSurgeon_MentalStateUnsupportedDowned>
 </LanguageData>

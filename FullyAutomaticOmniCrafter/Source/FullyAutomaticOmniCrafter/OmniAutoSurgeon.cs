@@ -1,10 +1,11 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using RimWorld;
 using UnityEngine;
 using Verse;
+using Verse.AI;
 
 namespace FullyAutomaticOmniCrafter
 {
@@ -389,6 +390,21 @@ namespace FullyAutomaticOmniCrafter
                     defaultDesc = "FullyAutoOmniSurgeon_OpenHediffEditorDesc".Translate(),
                     icon = FullyAutoOmniSurgeonTex.IconHediff,
                     action = () => { Find.WindowStack.Add(new Dialog_OmniAutoSurgeon_HediffEditor(this.Occupant)); }
+                };
+
+                yield return new Command_Action
+                {
+                    defaultLabel = "FullyAutoOmniSurgeon_OpenMentalStateEditor".Translate(),
+                    defaultDesc = "FullyAutoOmniSurgeon_OpenMentalStateEditorDesc".Translate(),
+                    icon = FullyAutoOmniSurgeonTex.IconThought,
+                    action = () =>
+                    {
+                        Pawn occupant = this.Occupant;
+                        if (occupant != null)
+                        {
+                            Find.WindowStack.Add(new Dialog_OmniAutoSurgeon_MentalStateEditor(occupant, this));
+                        }
+                    }
                 };
 
                 Command_Action rewriteIdeoCommand = new Command_Action
@@ -2523,6 +2539,415 @@ namespace FullyAutomaticOmniCrafter
             }
 
             return "FullyAutoOmniSurgeon_ThoughtSourceMod".Translate(mod.Name, mod.PackageIdPlayerFacing);
+        }
+    }
+
+    /// <summary>
+    /// 精神状态编辑器：显示当前精神状态，可解除当前精神状态，也可强制启动指定的精神状态。
+    /// 强制启动前会先将被编辑对象弹出医疗改造仓（舱内 despawn 的对象不会被 tick）。
+    /// </summary>
+    public class Dialog_OmniAutoSurgeon_MentalStateEditor : Window
+    {
+        private readonly Pawn pawn;
+        private readonly Building_FullyAutoOmniSurgeon building;
+        private readonly List<MentalStateDef> allDefs = new List<MentalStateDef>();
+        private readonly List<MentalStateDef> filteredDefs = new List<MentalStateDef>();
+        private string searchText = string.Empty;
+        private Vector2 leftScrollPos;
+        private Vector2 rightScrollPos;
+        private MentalStateDef selectedDef;
+
+        public override Vector2 InitialSize => new Vector2(900f, 620f);
+
+        public Dialog_OmniAutoSurgeon_MentalStateEditor(Pawn pawn, Building_FullyAutoOmniSurgeon building)
+        {
+            this.pawn = pawn;
+            this.building = building;
+            this.doCloseButton = true;
+            this.doCloseX = true;
+            this.absorbInputAroundWindow = true;
+            this.draggable = true;
+
+            // 窗口创建时收集一次全部精神状态定义，避免每帧遍历并分配内存
+            List<MentalStateDef> defs = DefDatabase<MentalStateDef>.AllDefsListForReading;
+            for (int i = 0; i < defs.Count; i++)
+            {
+                if (defs[i] != null)
+                {
+                    allDefs.Add(defs[i]);
+                }
+            }
+            allDefs.Sort((a, b) => string.Compare(a.LabelCap, b.LabelCap, StringComparison.OrdinalIgnoreCase));
+            RebuildFilteredDefs();
+        }
+
+        public override void DoWindowContents(Rect inRect)
+        {
+            if (pawn == null || pawn.Destroyed)
+            {
+                Close();
+                return;
+            }
+
+            Text.Font = GameFont.Medium;
+            Widgets.Label(new Rect(0f, 0f, inRect.width, 32f), "FullyAutoOmniSurgeon_MentalStateEditorTitle".Translate(pawn.LabelShortCap));
+            Text.Font = GameFont.Small;
+
+            // 顶部：当前精神状态与解除按钮
+            MentalStateHandler handler = pawn.mindState?.mentalStateHandler;
+            MentalState curState = !pawn.Dead && handler != null ? handler.CurState : null;
+            string curLabel = curState?.def != null ? curState.def.LabelCap : "FullyAutoOmniSurgeon_MentalStateNone".Translate();
+
+            Rect statusRect = new Rect(0f, 42f, inRect.width, 30f);
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(new Rect(statusRect.x, statusRect.y, statusRect.width - 200f, statusRect.height),
+                "FullyAutoOmniSurgeon_MentalStateCurrentLabel".Translate(curLabel));
+            Text.Anchor = TextAnchor.UpperLeft;
+
+            Rect recoverRect = new Rect(statusRect.xMax - 190f, statusRect.y, 190f, statusRect.height);
+            bool canRecover = curState != null;
+            GUI.enabled = canRecover;
+            if (Widgets.ButtonText(recoverRect, "FullyAutoOmniSurgeon_MentalStateRecover".Translate()))
+            {
+                RecoverCurrentMentalState(curState);
+            }
+            GUI.enabled = true;
+
+            const float bottomReservedForCloseButton = 42f;
+            Rect contentRect = new Rect(0f, 80f, inRect.width, inRect.height - 80f - bottomReservedForCloseButton);
+            const float gap = 10f;
+            float leftWidth = Mathf.Floor(contentRect.width * 0.46f);
+            Rect leftRect = new Rect(contentRect.x, contentRect.y, leftWidth - gap * 0.5f, contentRect.height);
+            Rect rightRect = new Rect(leftRect.xMax + gap, contentRect.y, contentRect.width - leftRect.width - gap, contentRect.height);
+
+            Widgets.DrawMenuSection(leftRect);
+            Widgets.DrawMenuSection(rightRect);
+
+            DrawDefList(leftRect.ContractedBy(8f));
+            DrawDefDetails(rightRect.ContractedBy(8f));
+        }
+
+        private void RebuildFilteredDefs()
+        {
+            filteredDefs.Clear();
+            string lower = (searchText ?? string.Empty).Trim().ToLowerInvariant();
+            for (int i = 0; i < allDefs.Count; i++)
+            {
+                MentalStateDef def = allDefs[i];
+                if (lower.Length == 0)
+                {
+                    filteredDefs.Add(def);
+                    continue;
+                }
+                string label = def.LabelCap;
+                if ((label ?? string.Empty).ToLowerInvariant().Contains(lower) ||
+                    (def.defName != null && def.defName.ToLowerInvariant().Contains(lower)))
+                {
+                    filteredDefs.Add(def);
+                }
+            }
+            leftScrollPos = Vector2.zero;
+        }
+
+        private void DrawDefList(Rect rect)
+        {
+            Rect searchRect = new Rect(rect.x, rect.y, rect.width, 28f);
+            const float searchLabelWidth = 44f;
+            Widgets.Label(new Rect(searchRect.x, searchRect.y, searchLabelWidth, searchRect.height), "FullyAutoOmniSurgeon_MentalStateSearch".Translate());
+            string newSearch = Widgets.TextField(new Rect(searchRect.x + searchLabelWidth, searchRect.y, searchRect.width - searchLabelWidth, searchRect.height), searchText);
+            if (newSearch != searchText)
+            {
+                searchText = newSearch;
+                RebuildFilteredDefs();
+            }
+
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(new Rect(rect.x, rect.y + 32f, rect.width, 26f), "FullyAutoOmniSurgeon_MentalStateListTitle".Translate());
+            Text.Anchor = TextAnchor.UpperLeft;
+
+            Rect outRect = new Rect(rect.x, rect.y + 60f, rect.width, rect.height - 60f);
+            const float rowHeight = 28f;
+            Rect viewRect = new Rect(0f, 0f, outRect.width - 16f, Mathf.Max(60f, filteredDefs.Count * rowHeight));
+
+            Widgets.BeginScrollView(outRect, ref leftScrollPos, viewRect);
+
+            int firstIndex = Mathf.Max(0, Mathf.FloorToInt(leftScrollPos.y / rowHeight));
+            int lastIndex = Mathf.Min(filteredDefs.Count, Mathf.CeilToInt((leftScrollPos.y + outRect.height) / rowHeight));
+
+            for (int i = firstIndex; i < lastIndex; i++)
+            {
+                MentalStateDef def = filteredDefs[i];
+                Rect rowRect = new Rect(0f, i * rowHeight, viewRect.width, rowHeight - 2f);
+
+                if (selectedDef == def)
+                {
+                    Widgets.DrawHighlightSelected(rowRect);
+                }
+                else if (Mouse.IsOver(rowRect))
+                {
+                    Widgets.DrawHighlight(rowRect);
+                }
+
+                // 无法启动的状态仅置灰显示，具体原因在右侧详情中展示
+                if (!GetStartDisabledReasonKey(def).NullOrEmpty())
+                {
+                    GUI.color = ColoredText.SubtleGrayColor;
+                }
+                Rect labelRect = rowRect;
+                labelRect.xMin += 4f;
+                Widgets.Label(labelRect, def.LabelCap.Truncate(labelRect.width));
+                GUI.color = Color.white;
+
+                if (Widgets.ButtonInvisible(rowRect))
+                {
+                    selectedDef = def;
+                    rightScrollPos = Vector2.zero;
+                }
+            }
+
+            Widgets.EndScrollView();
+        }
+
+        private void DrawDefDetails(Rect rect)
+        {
+            Text.Anchor = TextAnchor.MiddleLeft;
+            Widgets.Label(new Rect(rect.x, rect.y, rect.width, 28f), "FullyAutoOmniSurgeon_MentalStateDetailsTitle".Translate());
+            Text.Anchor = TextAnchor.UpperLeft;
+
+            Rect outRect = new Rect(rect.x, rect.y + 30f, rect.width, rect.height - 30f);
+
+            if (selectedDef == null)
+            {
+                Text.Anchor = TextAnchor.MiddleCenter;
+                GUI.color = ColoredText.SubtleGrayColor;
+                Widgets.Label(outRect, "FullyAutoOmniSurgeon_MentalStateSelectPrompt".Translate());
+                GUI.color = Color.white;
+                Text.Anchor = TextAnchor.UpperLeft;
+                return;
+            }
+
+            Rect viewRect = new Rect(0f, 0f, outRect.width - 16f, 1000f);
+            Widgets.BeginScrollView(outRect, ref rightScrollPos, viewRect);
+
+            float y = 0f;
+            MentalStateDef def = selectedDef;
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_ThoughtName".Translate(), def.LabelCap);
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_ThoughtDefName".Translate(), def.defName);
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_ThoughtSource".Translate(), GetDefSourceLabel(def));
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_MentalStateAggro".Translate(), def.IsAggro ? "FullyAutoOmniSurgeon_Yes".Translate() : "FullyAutoOmniSurgeon_No".Translate());
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_MentalStateExtreme".Translate(), def.IsExtreme ? "FullyAutoOmniSurgeon_Yes".Translate() : "FullyAutoOmniSurgeon_No".Translate());
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_MentalStateStopsJobs".Translate(), def.stopsJobs ? "FullyAutoOmniSurgeon_Yes".Translate() : "FullyAutoOmniSurgeon_No".Translate());
+            DrawInfoLine(viewRect, ref y, "FullyAutoOmniSurgeon_MentalStateRecoveryMtb".Translate(), "FullyAutoOmniSurgeon_MentalStateDays".Translate(def.recoveryMtbDays.ToString("0.##")));
+
+            string desc = def.description;
+            if (!desc.NullOrEmpty())
+            {
+                y += 8f;
+                Widgets.Label(new Rect(0f, y, viewRect.width, 24f), "FullyAutoOmniSurgeon_ThoughtDescription".Translate() + ":");
+                y += 24f;
+                float descHeight = Text.CalcHeight(desc, viewRect.width);
+                Widgets.Label(new Rect(0f, y, viewRect.width, descHeight), desc);
+                y += descHeight + 12f;
+            }
+
+            // 强制启动提示
+            y += 8f;
+            string forceNote = "FullyAutoOmniSurgeon_MentalStateForceNote".Translate();
+            float noteHeight = Text.CalcHeight(forceNote, viewRect.width);
+            GUI.color = ColoredText.SubtleGrayColor;
+            Widgets.Label(new Rect(0f, y, viewRect.width, noteHeight), forceNote);
+            GUI.color = Color.white;
+            y += noteHeight + 12f;
+
+            string disabledKey = GetStartDisabledReasonKey(def);
+            bool canStart = disabledKey.NullOrEmpty();
+            if (!canStart)
+            {
+                string reason = disabledKey.Translate();
+                float reasonHeight = Text.CalcHeight(reason, viewRect.width);
+                GUI.color = new Color(1f, 0.55f, 0.55f);
+                Widgets.Label(new Rect(0f, y, viewRect.width, reasonHeight), reason);
+                GUI.color = Color.white;
+                y += reasonHeight + 12f;
+            }
+
+            GUI.enabled = canStart;
+            if (Widgets.ButtonText(new Rect(0f, y, 180f, 32f), "FullyAutoOmniSurgeon_MentalStateStart".Translate()))
+            {
+                ConfirmAndStart(def);
+            }
+            GUI.enabled = true;
+            y += 40f;
+
+            if (Event.current.type == EventType.Layout)
+            {
+                viewRect.height = y;
+            }
+
+            Widgets.EndScrollView();
+        }
+
+        private void DrawInfoLine(Rect viewRect, ref float y, string label, string value)
+        {
+            Rect labelRect = new Rect(0f, y, 120f, 22f);
+            Rect valueRect = new Rect(124f, y, viewRect.width - 124f, 22f);
+            GUI.color = ColoredText.SubtleGrayColor;
+            Widgets.Label(labelRect, label);
+            GUI.color = Color.white;
+            Widgets.Label(valueRect, value);
+            y += 24f;
+        }
+
+        // 返回无法启动该精神状态的本地化键；可启动时返回 null
+        private string GetStartDisabledReasonKey(MentalStateDef def)
+        {
+            if (pawn == null || pawn.Dead || pawn.Destroyed)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedDead";
+            }
+            if (pawn.mindState?.mentalStateHandler == null)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind";
+            }
+            if (def == null)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedUnknown";
+            }
+            if (def == MentalStateDefOf.SocialFighting)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedSocialFighting";
+            }
+            if (def.stateClass == typeof(MentalState_IdeoChange) && pawn.Ideo == null)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedIdeo";
+            }
+            if (pawn.IsMutant && pawn.mutant != null && pawn.mutant.Def != null && pawn.mutant.Def.preventsMentalBreaks)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedMutant";
+            }
+            if (pawn.Downed && def.recoverFromDowned)
+            {
+                return "FullyAutoOmniSurgeon_MentalStateUnsupportedDowned";
+            }
+            return null;
+        }
+
+        private string GetDefSourceLabel(Def def)
+        {
+            ModContentPack mod = def?.modContentPack;
+            if (mod == null)
+            {
+                return "FullyAutoOmniSurgeon_ThoughtSourceUnknown".Translate();
+            }
+            if (mod.IsCoreMod)
+            {
+                return "FullyAutoOmniSurgeon_ThoughtSourceCore".Translate(mod.Name, mod.PackageIdPlayerFacing);
+            }
+            if (mod.IsOfficialMod)
+            {
+                return "FullyAutoOmniSurgeon_ThoughtSourceDlc".Translate(mod.Name, mod.PackageIdPlayerFacing);
+            }
+            return "FullyAutoOmniSurgeon_ThoughtSourceMod".Translate(mod.Name, mod.PackageIdPlayerFacing);
+        }
+
+        private void RecoverCurrentMentalState(MentalState state)
+        {
+            try
+            {
+                if (state == null)
+                {
+                    Messages.Message("FullyAutoOmniSurgeon_MentalStateAlreadyNone".Translate(pawn.LabelShortCap), MessageTypeDefOf.RejectInput, false);
+                    return;
+                }
+                state.RecoverFromState();
+                Messages.Message("FullyAutoOmniSurgeon_MentalStateRecovered".Translate(pawn.LabelShortCap), MessageTypeDefOf.TaskCompletion, false);
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[OmniAutoSurgeon] 解除 {pawn.LabelShort} 的精神状态时发生异常: {ex}");
+                Messages.Message("FullyAutoOmniSurgeon_MentalStateRecoverFailed".Translate(), MessageTypeDefOf.RejectInput, false);
+            }
+        }
+
+        private void ConfirmAndStart(MentalStateDef def)
+        {
+            if (def == null)
+            {
+                return;
+            }
+            string confirmText = "FullyAutoOmniSurgeon_MentalStateStartConfirm".Translate(pawn.LabelShortCap, def.LabelCap);
+            Find.WindowStack.Add(Dialog_MessageBox.CreateConfirmation(confirmText, () => StartMentalState(def)));
+        }
+
+        private void StartMentalState(MentalStateDef def)
+        {
+            if (def == null || pawn == null || pawn.Destroyed)
+            {
+                return;
+            }
+
+            MentalStateHandler handler = pawn.mindState?.mentalStateHandler;
+            if (handler == null || pawn.Dead)
+            {
+                Messages.Message("FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind".Translate(), MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            if (handler.CurStateDef == def)
+            {
+                Messages.Message("FullyAutoOmniSurgeon_MentalStateAlreadyIn".Translate(), MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            try
+            {
+                // 舱内对象处于 despawn 状态，不会进行精神状态的 tick，先将其弹出舱外
+                if (building != null && !building.Destroyed && building.Spawned && building.Occupant == pawn)
+                {
+                    building.EjectContents();
+                }
+                if (!pawn.Spawned)
+                {
+                    Messages.Message("FullyAutoOmniSurgeon_MentalStateEjectFailed".Translate(), MessageTypeDefOf.RejectInput, false);
+                    return;
+                }
+
+                // 使用静默启动时不会自动结束旧状态，这里先手动恢复当前已有的精神状态
+                MentalState curState = handler.CurState;
+                if (curState != null)
+                {
+                    curState.RecoverFromState();
+                }
+
+                // 强制启动：跳过自然发生条件检查，静默启动以避免无目标状态在生成信件时记录错误日志
+                bool started = handler.TryStartMentalState(def, reason: null, forced: true, forceWake: true, transitionSilently: true);
+                if (started)
+                {
+                    Messages.Message("FullyAutoOmniSurgeon_MentalStateStarted".Translate(pawn.LabelShortCap, def.LabelCap), MessageTypeDefOf.TaskCompletion, false);
+                }
+                else
+                {
+                    Messages.Message("FullyAutoOmniSurgeon_MentalStateStartFailed".Translate(pawn.LabelShortCap, def.LabelCap), MessageTypeDefOf.RejectInput, false);
+                }
+            }
+            catch (Exception ex)
+            {
+                Log.Error($"[OmniAutoSurgeon] 为 {pawn.LabelShort} 启动精神状态 {def.defName} 时发生异常: {ex}");
+                Messages.Message("FullyAutoOmniSurgeon_MentalStateStartError".Translate(), MessageTypeDefOf.RejectInput, false);
+                // 启动中途出错时尽量清理残留的精神状态
+                try
+                {
+                    MentalState leftover = pawn.mindState?.mentalStateHandler?.CurState;
+                    if (leftover != null)
+                    {
+                        leftover.RecoverFromState();
+                    }
+                }
+                catch (Exception inner)
+                {
+                    Log.Error($"[OmniAutoSurgeon] 清理 {pawn.LabelShort} 的残留精神状态时发生异常: {inner}");
+                }
+            }
         }
     }
 

@@ -137,4 +137,39 @@
   <FullyAutoOmniSurgeon_NoPrimaryIdeo>The player faction currently has no primary ideoligion.</FullyAutoOmniSurgeon_NoPrimaryIdeo>
   <FullyAutoOmniSurgeon_AlreadyPrimaryIdeo>The occupant already follows the player's primary ideoligion.</FullyAutoOmniSurgeon_AlreadyPrimaryIdeo>
   <FullyAutoOmniSurgeon_IdeoRewritten>{0}'s ideoligion was rewritten to “{1}”.</FullyAutoOmniSurgeon_IdeoRewritten>
+  <FullyAutoOmniSurgeon_OpenMentalStateEditor>Edit Mental State</FullyAutoOmniSurgeon_OpenMentalStateEditor>
+  <FullyAutoOmniSurgeon_OpenMentalStateEditorDesc>View and modify the occupant's current mental state, recover them from a mental break, or force-start a chosen mental state.</FullyAutoOmniSurgeon_OpenMentalStateEditorDesc>
+  <FullyAutoOmniSurgeon_MentalStateEditorTitle>Mental State Editor: {0}</FullyAutoOmniSurgeon_MentalStateEditorTitle>
+  <FullyAutoOmniSurgeon_MentalStateCurrentLabel>Current mental state: {0}</FullyAutoOmniSurgeon_MentalStateCurrentLabel>
+  <FullyAutoOmniSurgeon_MentalStateNone>None</FullyAutoOmniSurgeon_MentalStateNone>
+  <FullyAutoOmniSurgeon_MentalStateRecover>Recover from Mental State</FullyAutoOmniSurgeon_MentalStateRecover>
+  <FullyAutoOmniSurgeon_MentalStateRecovered>{0} recovered from their mental state.</FullyAutoOmniSurgeon_MentalStateRecovered>
+  <FullyAutoOmniSurgeon_MentalStateRecoverFailed>An error occurred while recovering from the mental state (see log).</FullyAutoOmniSurgeon_MentalStateRecoverFailed>
+  <FullyAutoOmniSurgeon_MentalStateAlreadyNone>{0} is not in a mental state.</FullyAutoOmniSurgeon_MentalStateAlreadyNone>
+  <FullyAutoOmniSurgeon_MentalStateSearch>Search</FullyAutoOmniSurgeon_MentalStateSearch>
+  <FullyAutoOmniSurgeon_MentalStateListTitle>Available Mental States</FullyAutoOmniSurgeon_MentalStateListTitle>
+  <FullyAutoOmniSurgeon_MentalStateDetailsTitle>Details</FullyAutoOmniSurgeon_MentalStateDetailsTitle>
+  <FullyAutoOmniSurgeon_MentalStateSelectPrompt>Please select a mental state on the left.</FullyAutoOmniSurgeon_MentalStateSelectPrompt>
+  <FullyAutoOmniSurgeon_MentalStateAggro>Aggressive</FullyAutoOmniSurgeon_MentalStateAggro>
+  <FullyAutoOmniSurgeon_MentalStateExtreme>Extreme Break</FullyAutoOmniSurgeon_MentalStateExtreme>
+  <FullyAutoOmniSurgeon_MentalStateStopsJobs>Stops Jobs</FullyAutoOmniSurgeon_MentalStateStopsJobs>
+  <FullyAutoOmniSurgeon_MentalStateRecoveryMtb>Recovery MTB</FullyAutoOmniSurgeon_MentalStateRecoveryMtb>
+  <FullyAutoOmniSurgeon_MentalStateDays>{0} days</FullyAutoOmniSurgeon_MentalStateDays>
+  <FullyAutoOmniSurgeon_Yes>Yes</FullyAutoOmniSurgeon_Yes>
+  <FullyAutoOmniSurgeon_No>No</FullyAutoOmniSurgeon_No>
+  <FullyAutoOmniSurgeon_MentalStateForceNote>Note: this force-starts the selected mental state. If its natural conditions are not met (for example, no target or items), it may recover immediately on the next tick.</FullyAutoOmniSurgeon_MentalStateForceNote>
+  <FullyAutoOmniSurgeon_MentalStateStart>Start This Mental State</FullyAutoOmniSurgeon_MentalStateStart>
+  <FullyAutoOmniSurgeon_MentalStateStartConfirm>This will start mental state "{1}" on {0}. If the occupant is still inside the pod, they will be ejected first. Continue?</FullyAutoOmniSurgeon_MentalStateStartConfirm>
+  <FullyAutoOmniSurgeon_MentalStateStarted>Started mental state {1} on {0}.</FullyAutoOmniSurgeon_MentalStateStarted>
+  <FullyAutoOmniSurgeon_MentalStateStartFailed>Failed to start mental state {1} on {0}.</FullyAutoOmniSurgeon_MentalStateStartFailed>
+  <FullyAutoOmniSurgeon_MentalStateStartError>An error occurred while starting the mental state (see log).</FullyAutoOmniSurgeon_MentalStateStartError>
+  <FullyAutoOmniSurgeon_MentalStateAlreadyIn>The target is already in this mental state.</FullyAutoOmniSurgeon_MentalStateAlreadyIn>
+  <FullyAutoOmniSurgeon_MentalStateEjectFailed>Failed to eject the occupant from the pod; cannot start the mental state.</FullyAutoOmniSurgeon_MentalStateEjectFailed>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedDead>The target is dead; cannot start a mental state.</FullyAutoOmniSurgeon_MentalStateUnsupportedDead>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind>This pawn has no usable mental state handler.</FullyAutoOmniSurgeon_MentalStateUnsupportedNoMind>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedUnknown>Invalid mental state.</FullyAutoOmniSurgeon_MentalStateUnsupportedUnknown>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedSocialFighting>This mental state requires another target to fight; it cannot be started here.</FullyAutoOmniSurgeon_MentalStateUnsupportedSocialFighting>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedIdeo>This pawn has no ideoligion; this mental state cannot be started.</FullyAutoOmniSurgeon_MentalStateUnsupportedIdeo>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedMutant>This mutant cannot enter mental states.</FullyAutoOmniSurgeon_MentalStateUnsupportedMutant>
+  <FullyAutoOmniSurgeon_MentalStateUnsupportedDowned>The target is downed and this mental state would recover immediately.</FullyAutoOmniSurgeon_MentalStateUnsupportedDowned>
 </LanguageData>
