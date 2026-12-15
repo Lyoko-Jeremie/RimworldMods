@@ -6,10 +6,11 @@ using Verse;
 namespace FullyAutomaticOmniCrafter
 {
     /// <summary>
-    /// 「可穿过幻影墙」的视线判定工具。
+    /// 「可穿过允许穿射的幻影墙」的视线判定工具。
     ///
     /// 实现方式是逐行复刻 Verse.GenSight 的 Bresenham 视线算法，
-    /// 唯一的区别：幻影墙格不计为视线阻挡（其他建筑仍然阻挡）。
+    /// 区别：允许我方穿射的幻影墙格不计为视线阻挡；禁止穿射的幻影墙
+    /// 与其它满格建筑一样阻挡视线。
     ///
     /// 本工具不修改任何全局状态，只在「我方射击/索敌」的判定里被显式调用，
     /// 因此不会影响爆炸（GenExplosion / DamageWorker）、建造、社交、AI 危险区等
@@ -20,7 +21,7 @@ namespace FullyAutomaticOmniCrafter
     internal static class PhantomWallSightUtility
     {
         /// <summary>
-        /// 等价于 GenSight.LineOfSight，但幻影墙格不阻挡视线。
+        /// 等价于 GenSight.LineOfSight，但允许穿射的幻影墙格不阻挡视线。
         /// </summary>
         internal static bool LineOfSight(
             IntVec3 start,
@@ -73,7 +74,7 @@ namespace FullyAutomaticOmniCrafter
         }
 
         /// <summary>
-        /// 等价于 GenSight.LineOfSightToEdges，但幻影墙格不阻挡视线。
+        /// 等价于 GenSight.LineOfSightToEdges，但允许穿射的幻影墙格不阻挡视线。
         /// </summary>
         internal static bool LineOfSightToEdges(
             IntVec3 start,
@@ -97,7 +98,7 @@ namespace FullyAutomaticOmniCrafter
         }
 
         /// <summary>
-        /// 该格是否阻挡视线。幻影墙格视为不阻挡。
+        /// 该格是否阻挡视线。仅允许穿射的幻影墙格视为不阻挡。
         /// </summary>
         private static bool IsBlockingVision(IntVec3 c, Map map)
         {
@@ -105,7 +106,8 @@ namespace FullyAutomaticOmniCrafter
             if (c.CanBeSeenOverFast(map))
                 return false;
 
-            return !PhantomWallCombatRules.IsPhantomWallAt(c, map);
+            // 禁止穿射的二代墙（以及一代以外的一切普通建筑）仍按原版阻挡视线。
+            return !PhantomWallCombatRules.AllowsShotThrough(c.GetEdifice(map));
         }
     }
 }

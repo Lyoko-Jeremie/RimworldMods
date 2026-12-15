@@ -10,9 +10,9 @@ namespace FullyAutomaticOmniCrafter
     /// <summary>
     /// 「我方射手 + 非我方目标」的视线放行逻辑。
     ///
-    /// 只替换「原版判定失败、且失败原因是幻影墙挡视线」这一种情况：
-    /// prefix 里先用可穿幻影墙的实现判定；判定失败就直接交回原版，
-    /// 因此除了幻影墙之外的一切阻挡（普通墙、validator、lean 出发点等）都保持原版语义。
+    /// 只替换「原版判定失败、且失败原因是允许穿射的幻影墙挡视线」这一种情况：
+    /// prefix 里先用逐墙判定的实现；判定失败就直接交回原版，
+    /// 因此禁止穿射的幻影墙、普通墙、validator、lean 出发点等都保持原版阻挡语义。
     ///
     /// 不使用任何全局状态；爆炸（GenExplosion/DamageWorker）、建造、社交、
     /// AI 危险区等系统仍走原版 LOS，不受影响。
@@ -32,7 +32,7 @@ namespace FullyAutomaticOmniCrafter
             => verb is Verb_LaunchProjectile || verb is Verb_ShootBeam;
 
         /// <summary>
-        /// 等价于 AttackTargetFinder.CanSee，但幻影墙不阻挡视线。
+        /// 等价于 AttackTargetFinder.CanSee，但允许穿射的幻影墙不阻挡视线。
         /// </summary>
         internal static bool CanSeeThrough(Thing seer, Thing target, Func<IntVec3, bool> validator)
         {
@@ -63,7 +63,7 @@ namespace FullyAutomaticOmniCrafter
         }
 
         /// <summary>
-        /// 等价于 Verb.TryFindShootLineFromTo，但幻影墙不阻挡射击线。
+        /// 等价于 Verb.TryFindShootLineFromTo，但允许穿射的幻影墙不阻挡射击线。
         /// </summary>
         internal static bool TryFindShootLineThrough(
             Verb verb,
@@ -202,7 +202,8 @@ namespace FullyAutomaticOmniCrafter
     }
 
     /// <summary>
-    /// AI 索敌视线：我方（pawn AI / 炮塔）穿过幻影墙锁定墙后目标。
+    /// AI 索敌视线：我方（pawn AI / 炮塔）穿过允许穿射的幻影墙锁定墙后目标；
+    /// 禁止穿射的墙会让辅助判定失败并交回原版，从而保持阻挡。
     /// 覆盖 JobGiver_AIFightEnemy、JobGiver_ConfigurableHostilityResponse
     /// 以及炮塔 Building_TurretGun.TryFindNewTarget 的判定路径。
     /// </summary>
@@ -273,10 +274,10 @@ namespace FullyAutomaticOmniCrafter
     ///     有概率成立 → 走 "ToCover" 分支，直接把弹的落点（usedTarget）设成该掩体（幻影墙）
     ///     → 弹在墙格结算并消失：表现就是「有时穿墙、有时被墙拦下」，且与目标距离无关。
     ///
-    /// 让幻影墙的掩体值恒为 0 之后：
-    ///   • 我方：不再被误导向掩体，隔墙射击稳定穿墙；
-    ///   • 敌方：同样不再获得幻影墙的掩体加成，但其弹经过墙格时会被
-    ///     Patch_Projectile_CheckForFreeIntercept_PhantomWall 吞掉，因此仍打不到墙后。
+    /// 只对允许穿射的幻影墙把掩体值置为 0：
+    ///   • 我方：向允许墙后射击时不再被误导向掩体，隔墙射击稳定穿墙；
+    ///   • 禁止穿射的墙：保留原版掩体值（满格建筑通常为 0.75），恢复普通墙体语义；
+    ///   • 敌方：经过允许墙时仍会被拦截补丁吞掉；经过禁止墙时同样被吞，保持无法穿过。
     /// </summary>
     [HarmonyPatch(typeof(CoverUtility), nameof(CoverUtility.BaseBlockChance), new[] { typeof(Thing) })]
     internal static class Patch_CoverUtility_BaseBlockChance_PhantomWall
@@ -286,7 +287,8 @@ namespace FullyAutomaticOmniCrafter
             if (__result <= 0f)
                 return;
 
-            if (PhantomWallCombatRules.IsPhantomWall(thing))
+            if (PhantomWallCombatRules.IsPhantomWall(thing)
+                && PhantomWallCombatRules.AllowsShotThrough(thing))
                 __result = 0f;
         }
     }

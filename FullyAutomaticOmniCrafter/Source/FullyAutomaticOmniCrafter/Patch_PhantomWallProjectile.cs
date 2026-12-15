@@ -15,10 +15,11 @@ namespace FullyAutomaticOmniCrafter
     ///   • Projectile_Explosive 没有覆写 Destroy，爆炸只发生在 Impact / TickInterval 中，
     ///     因此在这里直接 Destroy(Vanish) 可以静默吞掉炮弹：不爆炸、不伤害、不穿墙。
     ///
-    /// 行为：
-    ///   • 我方发射且目标非我方 → 不吞，交给 CanHit 穿透（由 Projectile_CanHit_Patch 处理）。
-    ///   • 其余（敌方、中立、无发射者、我方打我方）→ 在幻影墙格吞掉。
-    ///   • 天然覆盖曲射弹（flyOverhead 的 HitFlags 为 None，原版本就不会被任何东西拦下）。
+    /// 行为（逐墙判定）：
+    ///   • 墙允许穿射，且我方发射、目标非我方 → 不吞，交给 CanHit 补丁放行穿墙。
+    ///   • 墙禁止穿射，或敌方、中立、无发射者、我方打我方 → 在幻影墙格静默吞掉。
+    ///   • 天然覆盖曲射弹（flyOverhead 的 HitFlags 为 None）：曲射同样经过上述拦截入口，
+    ///     所以关闭穿射的墙会吞掉我方曲射，开启的墙则让合格我方曲射照旧越过。
     /// </summary>
     [HarmonyPatch(typeof(Projectile), "CheckForFreeIntercept")]
     public static class Patch_Projectile_CheckForFreeIntercept_PhantomWall
@@ -37,11 +38,13 @@ namespace FullyAutomaticOmniCrafter
             if (destinationRef != null && destinationRef(__instance).ToIntVec3() == c)
                 return true;
 
-            if (!PhantomWallCombatRules.IsPhantomWallAt(c, map))
+            Thing wall = c.GetEdifice(map);
+            if (!PhantomWallCombatRules.IsPhantomWall(wall))
                 return true;
 
-            // 我方弹（目标非我方）→ 交回原版继续飞行，由 CanHit 补丁放行穿墙
-            if (PhantomWallCombatRules.MayPierce(__instance.Launcher, __instance.intendedTarget))
+            // 墙允许本轮射击穿射（我方资格 + 墙开关均满足）→ 交回原版继续飞行，
+            // 由 CanHit 补丁放行穿墙；墙关闭时即使我方弹也在这里静默销毁。
+            if (PhantomWallCombatRules.MayPierceWall(wall, __instance.Launcher, __instance.intendedTarget))
                 return true;
 
             // 吞掉：直接销毁，不触发 Impact / Explode（无爆炸、无伤害）
@@ -93,11 +96,16 @@ namespace FullyAutomaticOmniCrafter
             {
                 pos += step;
                 IntVec3 cell = pos.ToIntVec3();
-                if (!cell.InBounds(map) || !PhantomWallCombatRules.IsPhantomWallAt(cell, map))
+                if (!cell.InBounds(map))
                     continue;
 
-                // 我方弹（目标非我方）继续飞，由 CanHit 补丁放行穿墙
-                if (PhantomWallCombatRules.MayPierce(__instance.Launcher, __instance.intendedTarget))
+                Thing wall = cell.GetEdifice(map);
+                if (!PhantomWallCombatRules.IsPhantomWall(wall))
+                    continue;
+
+                // 墙允许穿射且我方弹（目标非我方）继续飞，由 CanHit 补丁放行穿墙；
+                // 禁止穿射的墙立即静默吞弹，不再继续采样到墙后。
+                if (PhantomWallCombatRules.MayPierceWall(wall, __instance.Launcher, __instance.intendedTarget))
                     continue;
 
                 __instance.Destroy(DestroyMode.Vanish);
@@ -116,41 +124,27 @@ namespace FullyAutomaticOmniCrafter
     /// （爆炸弹则在墙格引爆）。这里补上按格判定，使「进入/穿过幻影墙格」这一条
     /// 在落点情形下也成立，且不留下墙格爆炸。
     ///
-    /// 我方弹保持原版落点语义：脱靶落在墙上就是打空，不做越墙修正。
+    /// 我方弹保持原版落点语义：合格射击落在允许穿射的墙上按原版处理，不做越墙修正。
+    /// 落点位于禁止穿射的墙上时，我方、敌方、曲射与爆炸弹一并静默销毁，绝不在墙格引爆。
     /// </summary>
     [HarmonyPatch(typeof(Projectile), "ImpactSomething")]
     public static class Patch_Projectile_ImpactSomething_PhantomWall
     {
-        // 【临时诊断】定位「我方弹停在墙上」用；最多打印 40 条，定位完成后可整段删除。
-        private static int diagCount;
-
         public static bool Prefix(Projectile __instance)
         {
             Map map = __instance.Map;
             if (map == null)
                 return true;
 
-            if (!PhantomWallCombatRules.IsPhantomWallAt(__instance.Position, map))
+            Thing wall = __instance.Position.GetEdifice(map);
+            if (!PhantomWallCombatRules.IsPhantomWall(wall))
                 return true;
 
-            bool mayPierce = PhantomWallCombatRules.MayPierce(__instance.Launcher, __instance.intendedTarget);
-
-            if (diagCount < 40)
-            {
-                diagCount++;
-                Log.Message(
-                    $"[PhantomWallDiag] ImpactSomething on wall cell: mayPierce={mayPierce}, " +
-                    $"launcher={__instance.Launcher?.ToStringSafe() ?? "null"}, " +
-                    $"launcherFaction={__instance.Launcher?.Faction?.ToStringSafe() ?? "null"}, " +
-                    $"intendedTarget={__instance.intendedTarget}, " +
-                    $"usedTarget={__instance.usedTarget}, pos={__instance.Position}");
-            }
-
-            // 我方弹（目标非我方）→ 保持原版落点行为（脱靶落在墙上即打空）
-            if (mayPierce)
+            // 允许穿射且满足我方资格 → 保持原版落点行为
+            if (PhantomWallCombatRules.MayPierceWall(wall, __instance.Launcher, __instance.intendedTarget))
                 return true;
 
-            // 敌方 / 中立 / 无主 / 我方打我方 → 静默吞掉，避免在墙格引爆
+            // 禁止穿射 / 敌方 / 中立 / 无主 / 我方打我方 → 静默吞掉，避免在墙格引爆
             __instance.Destroy(DestroyMode.Vanish);
             return false;
         }
@@ -223,23 +217,30 @@ namespace FullyAutomaticOmniCrafter
             return false;
         }
 
-        /// <summary>CanBeSeenOver 的等价判定，但幻影墙格视为可见。</summary>
+        /// <summary>
+        /// CanBeSeenOver 的等价判定，但允许穿射的幻影墙格视为可见；
+        /// 禁止穿射的墙保持原版的不可见/阻挡结果。
+        /// </summary>
         private static bool CanBeSeenOverIgnoringPhantomWall(IntVec3 c, Map map)
-            => c.CanBeSeenOver(map) || PhantomWallCombatRules.IsPhantomWallAt(c, map);
+            => c.CanBeSeenOver(map) || PhantomWallCombatRules.AllowsShotThrough(c.GetEdifice(map));
     }
 
     /// <summary>
-    /// 落点修正：让幻影墙对「我方弹的落点」当作不存在。
+    /// 落点修正：对「允许我方穿射的幻影墙」保持原有透明语义，禁止穿射的墙则不得越过。
     ///
     /// 原版 Verb_LaunchProjectile.TryCastShot 有两条会把落点写到幻影墙格上的路：
     ///   1) ToWild 脱靶 —— ShootLine.ChangeDestToMissWild 会沿 source→脱靶点的路径推进落点，
     ///      遇到第一个满格建筑（Fillage == Full，幻影墙就是）就停下 break；
     ///      这一条已由 Patch_ShootLeanUtility_CellCanSeeCell_PhantomWall 关闭（不再吸附）。
-    ///   2) 脱靶点 / forcedMiss 散布点本身就落在幻影墙格里 —— 这是纯随机坐标的结果，
-    ///      落点计算层面已经没有"墙"可去掉，只能在发射瞬间把落点沿弹道推到墙后第一格，
-    ///      这才是「幻影墙对落点完全不存在」的语义（弹从发射起就朝墙后飞，不做事后搬动）。
+    ///   2) 脱靶点 / forcedMiss 散布点本身就落在允许穿射的幻影墙格里 ——
+    ///      在发射瞬间把落点沿弹道跳过连续的允许墙，落在其后的第一个格；这就是
+    ///      「允许墙对落点透明」的语义。
     ///
-    /// 只处理「我方发射且目标非我方」的弹；敌弹 / 中立弹一律保持原版落点（照常被墙拦下）。
+    /// 修改后的规则：
+    ///   • 只有我方发射且目标非我方时考虑落点推进；
+    ///   • 落点本身压在禁止穿射的墙上：不推进，由 ImpactSomething 在墙格静默吞掉；
+    ///   • 沿弹道推进时只跳过允许穿射的幻影墙；遇到禁止穿射的墙或普通建筑即以其为落点并停止，
+    ///     绝不跨过第一面禁止墙。
     /// 性能：每次发射只执行一次，且仅当落点确实压在幻影墙格时才继续，开销可忽略。
     /// </summary>
     [HarmonyPatch(typeof(Projectile), nameof(Projectile.Launch), new System.Type[]
@@ -258,9 +259,6 @@ namespace FullyAutomaticOmniCrafter
 
         private static readonly AccessTools.FieldRef<Projectile, int> lifetimeRef =
             AccessTools.FieldRefAccess<Projectile, int>("lifetime");
-
-        // 【临时诊断】定位「我方弹停在墙上」用；最多打印 40 条，定位完成后可整段删除。
-        private static int diagCount;
 
         internal static void Postfix(
             Projectile __instance,
@@ -281,7 +279,16 @@ namespace FullyAutomaticOmniCrafter
 
             Vector3 dest = destinationRef(__instance);
             IntVec3 destCell = dest.ToIntVec3();
-            if (!destCell.InBounds(map) || !PhantomWallCombatRules.IsPhantomWallAt(destCell, map))
+            if (!destCell.InBounds(map))
+                return;
+
+            Thing destWall = destCell.GetEdifice(map);
+            if (!PhantomWallCombatRules.IsPhantomWall(destWall))
+                return;
+
+            // 落点压在禁止穿射的墙上：保持原落点，由 ImpactSomething 在该墙格静默吞弹，
+            // 绝不把落点搬到这面墙的后面。
+            if (!PhantomWallCombatRules.AllowsShotThrough(destWall))
                 return;
 
             // 弹道水平方向
@@ -304,31 +311,37 @@ namespace FullyAutomaticOmniCrafter
                 candidate += new IntVec3(stepX, 0, stepZ);
                 if (!candidate.InBounds(map))
                     return;
-                if (PhantomWallCombatRules.IsPhantomWallAt(candidate, map))
+
+                Thing candidateWall = candidate.GetEdifice(map);
+
+                // 只跳过连续的允许穿射幻影墙
+                if (PhantomWallCombatRules.IsPhantomWall(candidateWall)
+                    && PhantomWallCombatRules.AllowsShotThrough(candidateWall))
+                {
                     continue;
-
-                // 找到墙后第一个非幻影墙格：把落点搬到该格中心，并重算剩余飞行时间
-                Vector3 newDest = candidate.ToVector3Shifted();
-                destinationRef(__instance) = newDest;
-                __instance.usedTarget = new LocalTargetInfo(candidate);
-
-                float speed = __instance.def?.projectile?.SpeedTilesPerTick ?? 0f;
-                if (speed > 0f)
-                {
-                    int ticks = Mathf.Max(1, Mathf.CeilToInt((origin - newDest).magnitude / speed));
-                    ticksToImpactRef(__instance) = ticks;
-                    if (lifetimeRef != null)
-                        lifetimeRef(__instance) = ticks;
                 }
 
-                if (diagCount < 40)
-                {
-                    diagCount++;
-                    Log.Message(
-                        $"[PhantomWallDiag] Launch moved dest off wall: {destCell} -> {candidate}, " +
-                        $"launcher={launcher?.ToStringSafe() ?? "null"}, intendedTarget={intendedTarget}");
-                }
+                // 普通建筑/空墙格，或第一面禁止穿射的幻影墙：把落点搬到该格中心并
+                // 重算剩余飞行时间，不再继续推进。禁止穿射的墙会在 ImpactSomething 中静默吞弹。
+                MoveDestination(__instance, origin, candidate);
                 return;
+            }
+        }
+
+        /// <summary>把投射物落点改为指定格中心，并按速度同步剩余飞行时间与生命周期。</summary>
+        private static void MoveDestination(Projectile projectile, Vector3 origin, IntVec3 candidate)
+        {
+            Vector3 newDest = candidate.ToVector3Shifted();
+            destinationRef(projectile) = newDest;
+            projectile.usedTarget = new LocalTargetInfo(candidate);
+
+            float speed = projectile.def?.projectile?.SpeedTilesPerTick ?? 0f;
+            if (speed > 0f)
+            {
+                int ticks = Mathf.Max(1, Mathf.CeilToInt((origin - newDest).magnitude / speed));
+                ticksToImpactRef(projectile) = ticks;
+                if (lifetimeRef != null)
+                    lifetimeRef(projectile) = ticks;
             }
         }
     }

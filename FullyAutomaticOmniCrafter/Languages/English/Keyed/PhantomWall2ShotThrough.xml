@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+    <!-- Independent shot-through rule tool (separate from passability) -->
+    <OPW_SetShotThrough>Set Shot-through Rule</OPW_SetShotThrough>
+    <OPW_SetShotThroughDesc>Click or drag over advanced omni phantom walls to set whether shots (direct, beams, and arcing) may pass through. This rule is independent of passability. When blocked, shots from any faction are stopped by the wall.</OPW_SetShotThroughDesc>
+    <OPW_ShotThrough_Select>Select shot-through rule:</OPW_ShotThrough_Select>
+    <OPW_ShotThrough_OptionAllow>Allow our shots through (direct / beams / arcing)</OPW_ShotThrough_OptionAllow>
+    <OPW_ShotThrough_OptionBlock>Block all shots</OPW_ShotThrough_OptionBlock>
+    <OPW_ShotThrough_ShortAllow>Allow our shots</OPW_ShotThrough_ShortAllow>
+    <OPW_ShotThrough_ShortBlock>Block shots</OPW_ShotThrough_ShortBlock>
+    <OPW_ShotThrough_Allowed>Our shots may pass (direct / beams / arcing)</OPW_ShotThrough_Allowed>
+    <OPW_ShotThrough_Blocked>All shots blocked (including arcing)</OPW_ShotThrough_Blocked>
+    <OPW_ShotThrough_WallTitle>Shot-through Rule</OPW_ShotThrough_WallTitle>
+    <OPW_ShotThrough_Inspect>Shot-through: {0}</OPW_ShotThrough_Inspect>
+    <OPW_ShotThrough_Applied>Applied shot-through rule [{1}] to {0} phantom walls</OPW_ShotThrough_Applied>
+</LanguageData>

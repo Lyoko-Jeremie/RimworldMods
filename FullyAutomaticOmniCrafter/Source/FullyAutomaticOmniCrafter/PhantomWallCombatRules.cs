@@ -63,5 +63,25 @@ namespace FullyAutomaticOmniCrafter
         /// </summary>
         internal static bool MayPierce(Thing shooter, LocalTargetInfo target)
             => IsOurs(shooter) && !TargetIsOurs(target);
+
+        /// <summary>
+        /// 这面幻影墙自身是否允许射击（直射、爆炸弹、光束、曲射）穿过。
+        /// 一代墙没有独立开关，保持原有透明行为；二代墙读取实例上的独立开关；
+        /// 非幻影墙一律返回 false，供逐格视线/弹道判定直接使用。
+        /// </summary>
+        internal static bool AllowsShotThrough(Thing wall)
+        {
+            if (wall is Building_OmniPhantomWall2 wall2)
+                return wall2.allowFriendlyShotsThrough;
+
+            return wall is Building_OmniPhantomWall;
+        }
+
+        /// <summary>
+        /// 完整穿墙许可：该面墙允许穿射，且射手/目标满足原有我方口径。
+        /// 仅用于已经确认是幻影墙的实例。
+        /// </summary>
+        internal static bool MayPierceWall(Thing wall, Thing shooter, LocalTargetInfo target)
+            => AllowsShotThrough(wall) && MayPierce(shooter, target);
     }
 }

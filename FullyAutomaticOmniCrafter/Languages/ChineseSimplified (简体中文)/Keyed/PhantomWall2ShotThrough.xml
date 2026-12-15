@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+    <!-- 隔墙射击规则独立设置工具（与通行规则完全分离） -->
+    <OPW_SetShotThrough>设置隔墙射击规则</OPW_SetShotThrough>
+    <OPW_SetShotThroughDesc>点击或框选二代万能幻影墙，设置是否允许射击（直射、光束与曲射）穿过。隔墙射击规则与通行规则相互独立；关闭后任何派系的射击都会被墙拦下。</OPW_SetShotThroughDesc>
+    <OPW_ShotThrough_Select>选择隔墙射击规则：</OPW_ShotThrough_Select>
+    <OPW_ShotThrough_OptionAllow>允许我方射击穿过（直射 / 光束 / 曲射）</OPW_ShotThrough_OptionAllow>
+    <OPW_ShotThrough_OptionBlock>禁止所有射击穿过</OPW_ShotThrough_OptionBlock>
+    <OPW_ShotThrough_ShortAllow>允许我方穿射</OPW_ShotThrough_ShortAllow>
+    <OPW_ShotThrough_ShortBlock>禁止穿射</OPW_ShotThrough_ShortBlock>
+    <OPW_ShotThrough_Allowed>允许我方穿过（直射 / 光束 / 曲射）</OPW_ShotThrough_Allowed>
+    <OPW_ShotThrough_Blocked>禁止所有射击穿过（含曲射）</OPW_ShotThrough_Blocked>
+    <OPW_ShotThrough_WallTitle>隔墙射击规则</OPW_ShotThrough_WallTitle>
+    <OPW_ShotThrough_Inspect>隔墙射击：{0}</OPW_ShotThrough_Inspect>
+    <OPW_ShotThrough_Applied>已将隔墙射击规则 [{1}] 应用到 {0} 个幻影墙</OPW_ShotThrough_Applied>
+</LanguageData>

@@ -216,6 +216,12 @@ namespace FullyAutomaticOmniCrafter
         
         public OmniPhantomWall2_PassabilitySettings settings = new OmniPhantomWall2_PassabilitySettings();
 
+        /// <summary>
+        /// 隔墙射击规则：是否允许我方射击（直射、爆炸弹、光束与曲射）穿过该墙。
+        /// 与通行规则完全独立，默认允许；旧档缺少此键时按允许读取。
+        /// </summary>
+        public bool allowFriendlyShotsThrough = true;
+
         public override void SpawnSetup(Map map, bool respawningAfterLoad)
         {
             // 先让缓存失效：base 内部的区域注册可能触发 Region 重建，必须保证
@@ -246,6 +252,22 @@ namespace FullyAutomaticOmniCrafter
             Scribe_Deep.Look(ref settings, "settings");
             if (settings == null)
                 settings = new OmniPhantomWall2_PassabilitySettings();
+            Scribe_Values.Look(ref allowFriendlyShotsThrough, "allowFriendlyShotsThrough", true);
+        }
+
+        /// <summary>
+        /// 修改本墙的隔墙射击规则。只改独立布尔值：不触碰通行设置，
+        /// 也不触发区域涂色、房间/区域重建或寻路刷新。
+        /// </summary>
+        public void SetAllowFriendlyShotsThrough(bool allow)
+        {
+            allowFriendlyShotsThrough = allow;
+        }
+
+        /// <summary>本墙隔墙射击规则的本地化摘要，供检查面板与工具面板显示。</summary>
+        public string GetShotThroughSummary()
+        {
+            return (allowFriendlyShotsThrough ? "OPW_ShotThrough_Allowed" : "OPW_ShotThrough_Blocked").Translate();
         }
         
         
@@ -426,7 +448,9 @@ namespace FullyAutomaticOmniCrafter
             if (Find.Selector.NumSelected == 1 && Find.Selector.SingleSelectedThing == this)
             {
                 // 如果当前正在使用设置工具，则不在这里重复绘制信息面板，避免遮挡工具界面
-                if (Find.DesignatorManager.SelectedDesignator is Designator_PhantomWall2Passability)
+                Designator selectedDesignator = Find.DesignatorManager.SelectedDesignator;
+                if (selectedDesignator is Designator_PhantomWall2Passability
+                    || selectedDesignator is Designator_PhantomWall2ShotThrough)
                 {
                     return;
                 }
@@ -541,6 +565,7 @@ namespace FullyAutomaticOmniCrafter
                 }
 
                 str += "OPW_CurrentPassability".Translate() + ": " + GetPassabilitySummary();
+                str += "\n" + "OPW_ShotThrough_Inspect".Translate(GetShotThroughSummary());
             }
             return str;
         }
