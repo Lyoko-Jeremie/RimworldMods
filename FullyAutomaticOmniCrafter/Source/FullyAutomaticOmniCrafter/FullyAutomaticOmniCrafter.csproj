@@ -598,6 +598,9 @@
     <Compile Include="Patch_PhantomWallBeam.cs" />
     <Compile Include="OmniStaticCacheCleaner.cs" />
     <Compile Include="GameComponent_OmniStaticCacheCleaner.cs" />
+    <Compile Include="PathfindDiagnosticController.cs" />
+    <Compile Include="Designator_PathfindDiagnostic.cs" />
+    <Compile Include="GameComponent_PathfindDiagnosticGuard.cs" />
   </ItemGroup>
   <ItemGroup>
     <None Include="packages.config" />

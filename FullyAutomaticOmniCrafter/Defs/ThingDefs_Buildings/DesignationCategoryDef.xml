@@ -22,6 +22,8 @@
         -->
         <specialDesignatorClasses>
             <li>FullyAutomaticOmniCrafter.Designator_PhantomWall2Passability</li>
+            <!-- 寻路诊断工具：入口只弹出模式选择菜单，鼠标交互由原版 Targeter 光标选择器完成。 -->
+            <li>FullyAutomaticOmniCrafter.Designator_PathfindDiagnostic</li>
         </specialDesignatorClasses>
     </DesignationCategoryDef>
 </Defs>

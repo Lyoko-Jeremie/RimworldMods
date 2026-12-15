@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+    <!-- Pathfinding diagnostic tool -->
+    <PFD_Label>Pathfinding Diagnostic</PFD_Label>
+    <PFD_Desc>Uses the game's own pathfinder to test whether a target cell is reachable and draws the resulting path with the native path renderer, without changing any pawn's behavior. Click to choose a diagnostic mode.</PFD_Desc>
+
+    <PFD_ModeSingle>Single Pawn Diagnostic</PFD_ModeSingle>
+    <PFD_ModeVanilla>Batch Diagnostic · Vanilla Multi-select</PFD_ModeVanilla>
+    <PFD_ModeCursor>Batch Diagnostic · Cursor Selection</PFD_ModeCursor>
+    <PFD_ModeHybrid>Batch Diagnostic · Hybrid (vanilla selection + cursor)</PFD_ModeHybrid>
+    <PFD_ModeRules>Passability Rules Diagnostic · Single Pawn</PFD_ModeRules>
+
+    <PFD_NeedSelection>No usable pawns are selected in vanilla. Select pawns first, or use the Cursor Selection / Hybrid mode instead.</PFD_NeedSelection>
+
+    <PFD_TitleSingle>Pathfinding Diagnostic · Single Pawn</PFD_TitleSingle>
+    <PFD_TitleVanilla>Pathfinding Diagnostic · Batch (Vanilla Multi-select)</PFD_TitleVanilla>
+    <PFD_TitleCursor>Pathfinding Diagnostic · Batch (Cursor Selection)</PFD_TitleCursor>
+    <PFD_TitleHybrid>Pathfinding Diagnostic · Batch (Hybrid)</PFD_TitleHybrid>
+    <PFD_TitleRules>Pathfinding Diagnostic · Passability Rules</PFD_TitleRules>
+
+    <PFD_HintSelectPawn>Left-click the pawn to diagnose</PFD_HintSelectPawn>
+    <PFD_HintAccumulate>Left-click pawns to add or remove them; press {0} to confirm and start choosing target cells</PFD_HintAccumulate>
+    <PFD_HintSelectCell>Left-click a target cell; all paths in the batch are computed and drawn in the same tick</PFD_HintSelectCell>
+    <PFD_HintSelectPawnRules>Left-click a pawn to inspect; click another pawn to refresh</PFD_HintSelectPawnRules>
+
+    <PFD_CurrentPawn>Diagnosing: {0}</PFD_CurrentPawn>
+    <PFD_BatchCount>Pawns in batch: {0}</PFD_BatchCount>
+    <PFD_SelectedList>Selected pawns: {0}</PFD_SelectedList>
+    <PFD_NoPawnSelected>No pawns selected yet</PFD_NoPawnSelected>
+    <PFD_TargetCell>Target cell: {0}</PFD_TargetCell>
+
+    <PFD_Summary>Result: {0} reachable / {1} total · {2} ms elapsed</PFD_Summary>
+    <PFD_PathsDrawn>All reachable paths drawn with the native path renderer (white lines may overlap)</PFD_PathsDrawn>
+    <PFD_ExitHint>Right-click or press Esc to exit and clear paths</PFD_ExitHint>
+
+    <PFD_PerPawnLine>{0}: {1}</PFD_PerPawnLine>
+    <PFD_StatusFound>Reachable · cost {0} · nodes {1} · {2} ms</PFD_StatusFound>
+    <PFD_StatusAStarFailed>Unreachable · BFS check passed but A* found no path (layer mismatch)</PFD_StatusAStarFailed>
+    <PFD_StatusBfsUnreachable>Unreachable · BFS reachability check failed</PFD_StatusBfsUnreachable>
+    <PFD_StatusPawnInvalid>Skipped · pawn is dead or no longer on this map</PFD_StatusPawnInvalid>
+
+    <!-- Passability rules diagnostic -->
+    <PFD_RuleExitHint>Right-click or Esc to exit (no walls or pawns are modified)</PFD_RuleExitHint>
+    <PFD_RuleSpecies>Race: {0}</PFD_RuleSpecies>
+    <PFD_RuleFaction>Faction: {0}</PFD_RuleFaction>
+    <PFD_RuleNoFaction>No faction</PFD_RuleNoFaction>
+    <PFD_RulePlayerFaction>Player faction</PFD_RulePlayerFaction>
+    <PFD_RuleRelation>Hostile: {0} · Prisoner: {1}</PFD_RuleRelation>
+    <PFD_RulePrisonerColony>Prisoner of this colony</PFD_RulePrisonerColony>
+    <PFD_RulePrisonerOther>Other prisoner</PFD_RulePrisonerOther>
+    <PFD_RuleNotPrisoner>Not a prisoner</PFD_RuleNotPrisoner>
+    <PFD_Yes>Yes</PFD_Yes>
+    <PFD_No>No</PFD_No>
+    <PFD_RuleTraits>Rule-relevant traits: {0}</PFD_RuleTraits>
+    <PFD_TraitHumanlike>Humanlike</PFD_TraitHumanlike>
+    <PFD_TraitToolUser>Tool user</PFD_TraitToolUser>
+    <PFD_TraitEntity>Anomaly entity</PFD_TraitEntity>
+    <PFD_TraitMechanoid>Mechanoid</PFD_TraitMechanoid>
+    <PFD_TraitDryad>Dryad</PFD_TraitDryad>
+    <PFD_TraitInsect>Insectoid</PFD_TraitInsect>
+    <PFD_TraitAnimal>Animal</PFD_TraitAnimal>
+    <PFD_TraitRoamer>Roamer (pen animal)</PFD_TraitRoamer>
+    <PFD_TraitTrainable>Trainable animal</PFD_TraitTrainable>
+    <PFD_TraitLord>In lord group</PFD_TraitLord>
+    <PFD_TraitNone>(none)</PFD_TraitNone>
+    <PFD_TraitSeparator>, </PFD_TraitSeparator>
+    <PFD_RuleDefaultOutcome>Default preset: {0}</PFD_RuleDefaultOutcome>
+    <PFD_RuleAllowed>Passable</PFD_RuleAllowed>
+    <PFD_RuleBlocked>Blocked (needs a passability rule)</PFD_RuleBlocked>
+    <PFD_RuleSectionCombos>Minimal passability rule combinations that allow this pawn:</PFD_RuleSectionCombos>
+    <PFD_RuleNoCombo>No rule combination can allow this pawn</PFD_RuleNoCombo>
+    <PFD_RuleBullet>• {0}</PFD_RuleBullet>
+    <PFD_RuleSectionPresets>Presets that allow this pawn:</PFD_RuleSectionPresets>
+    <PFD_RuleNoPreset>No preset allows this pawn</PFD_RuleNoPreset>
+    <PFD_RuleAppliedHint>All rules in a combination must be enabled. No walls or pawns were modified.</PFD_RuleAppliedHint>
+</LanguageData>

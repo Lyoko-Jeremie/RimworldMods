@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LanguageData>
+    <!-- 寻路诊断工具 -->
+    <PFD_Label>寻路诊断</PFD_Label>
+    <PFD_Desc>使用游戏自身的寻路算法检查目标格是否可达，并用原版路径绘制功能显示路径；不改变任何 Pawn 的行为。点击后选择诊断模式。</PFD_Desc>
+
+    <PFD_ModeSingle>单 Pawn 诊断</PFD_ModeSingle>
+    <PFD_ModeVanilla>批量诊断 · 原版多选</PFD_ModeVanilla>
+    <PFD_ModeCursor>批量诊断 · 光标累积点选</PFD_ModeCursor>
+    <PFD_ModeHybrid>批量诊断 · 混合（原版选择 + 光标点选）</PFD_ModeHybrid>
+    <PFD_ModeRules>放行规则诊断 · 单 Pawn</PFD_ModeRules>
+
+    <PFD_NeedSelection>原版当前没有选中任何可用 Pawn；请先选中 Pawn，或改用“光标累积点选 / 混合”模式。</PFD_NeedSelection>
+
+    <PFD_TitleSingle>寻路诊断 · 单 Pawn</PFD_TitleSingle>
+    <PFD_TitleVanilla>寻路诊断 · 批量（原版多选）</PFD_TitleVanilla>
+    <PFD_TitleCursor>寻路诊断 · 批量（光标累积点选）</PFD_TitleCursor>
+    <PFD_TitleHybrid>寻路诊断 · 批量（混合）</PFD_TitleHybrid>
+    <PFD_TitleRules>寻路诊断 · 放行规则</PFD_TitleRules>
+
+    <PFD_HintSelectPawn>左键选择要诊断的 Pawn</PFD_HintSelectPawn>
+    <PFD_HintAccumulate>左键点击 Pawn 加入或移除批次；按 {0} 确认并开始选择目标格</PFD_HintAccumulate>
+    <PFD_HintSelectCell>左键选择目标地面格；同一 tick 内计算并绘制该批次全部路径</PFD_HintSelectCell>
+    <PFD_HintSelectPawnRules>左键选择要查看的 Pawn；再次点击其他 Pawn 会直接刷新结果</PFD_HintSelectPawnRules>
+
+    <PFD_CurrentPawn>诊断对象：{0}</PFD_CurrentPawn>
+    <PFD_BatchCount>批次 Pawn 数量：{0}</PFD_BatchCount>
+    <PFD_SelectedList>已选 Pawn：{0}</PFD_SelectedList>
+    <PFD_NoPawnSelected>尚未点选 Pawn</PFD_NoPawnSelected>
+    <PFD_TargetCell>目标格：{0}</PFD_TargetCell>
+
+    <PFD_Summary>结果：可达 {0} / 共 {1} · 总用时 {2} ms</PFD_Summary>
+    <PFD_PathsDrawn>已用游戏原生路径绘制功能显示全部可达路径（白色线可能重叠）</PFD_PathsDrawn>
+    <PFD_ExitHint>右键或 Esc 退出并清除路径</PFD_ExitHint>
+
+    <PFD_PerPawnLine>{0}：{1}</PFD_PerPawnLine>
+    <PFD_StatusFound>可达 · 耗费 {0} · 节点 {1} · {2} ms</PFD_StatusFound>
+    <PFD_StatusAStarFailed>不可达 · BFS 校验通过但 A* 未找到路径（两层判定不一致）</PFD_StatusAStarFailed>
+    <PFD_StatusBfsUnreachable>不可达 · BFS 可达性校验未通过</PFD_StatusBfsUnreachable>
+    <PFD_StatusPawnInvalid>已跳过 · Pawn 已死亡或不在本地图</PFD_StatusPawnInvalid>
+
+    <!-- 放行规则诊断 -->
+    <PFD_RuleExitHint>右键或 Esc 退出放行规则诊断（不修改任何墙体或 Pawn）</PFD_RuleExitHint>
+    <PFD_RuleSpecies>种族：{0}</PFD_RuleSpecies>
+    <PFD_RuleFaction>派系：{0}</PFD_RuleFaction>
+    <PFD_RuleNoFaction>无派系</PFD_RuleNoFaction>
+    <PFD_RulePlayerFaction>玩家阵营</PFD_RulePlayerFaction>
+    <PFD_RuleRelation>敌对：{0} · 囚犯：{1}</PFD_RuleRelation>
+    <PFD_RulePrisonerColony>本殖民地囚犯</PFD_RulePrisonerColony>
+    <PFD_RulePrisonerOther>其他囚犯</PFD_RulePrisonerOther>
+    <PFD_RuleNotPrisoner>非囚犯</PFD_RuleNotPrisoner>
+    <PFD_Yes>是</PFD_Yes>
+    <PFD_No>否</PFD_No>
+    <PFD_RuleTraits>规则相关特征：{0}</PFD_RuleTraits>
+    <PFD_TraitHumanlike>类人生物</PFD_TraitHumanlike>
+    <PFD_TraitToolUser>工具使用者</PFD_TraitToolUser>
+    <PFD_TraitEntity>异常实体</PFD_TraitEntity>
+    <PFD_TraitMechanoid>机械族</PFD_TraitMechanoid>
+    <PFD_TraitDryad>树精</PFD_TraitDryad>
+    <PFD_TraitInsect>虫族</PFD_TraitInsect>
+    <PFD_TraitAnimal>动物</PFD_TraitAnimal>
+    <PFD_TraitRoamer>畜栏动物</PFD_TraitRoamer>
+    <PFD_TraitTrainable>可训练动物</PFD_TraitTrainable>
+    <PFD_TraitLord>处于领主/群体</PFD_TraitLord>
+    <PFD_TraitNone>（无）</PFD_TraitNone>
+    <PFD_TraitSeparator>、</PFD_TraitSeparator>
+    <PFD_RuleDefaultOutcome>默认预设：{0}</PFD_RuleDefaultOutcome>
+    <PFD_RuleAllowed>可通行</PFD_RuleAllowed>
+    <PFD_RuleBlocked>不可通行（需要放行）</PFD_RuleBlocked>
+    <PFD_RuleSectionCombos>能让此 Pawn 通过的最少放行规则组合：</PFD_RuleSectionCombos>
+    <PFD_RuleNoCombo>没有可放行此 Pawn 的规则组合</PFD_RuleNoCombo>
+    <PFD_RuleBullet>• {0}</PFD_RuleBullet>
+    <PFD_RuleSectionPresets>能直接放行此 Pawn 的预设：</PFD_RuleSectionPresets>
+    <PFD_RuleNoPreset>没有预设能放行此 Pawn</PFD_RuleNoPreset>
+    <PFD_RuleAppliedHint>组合内规则需同时开启；仅做只读计算，未写入墙体或修改 Pawn。</PFD_RuleAppliedHint>
+</LanguageData>

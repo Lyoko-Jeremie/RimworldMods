@@ -290,7 +290,16 @@ namespace FullyAutomaticOmniCrafter
         /// </summary>
         public bool CanPawnPassInstance(Pawn pawn)
         {
-            if (pawn == null) return false;
+            return CanPawnPassWithSettings(pawn, settings);
+        }
+
+        /// <summary>
+        /// 用给定规则评估 Pawn 能否通过，不依赖地图或墙体实例；
+        /// 实例判断与只读的放行规则诊断共用同一份逻辑，避免两处判定逐渐不一致。
+        /// </summary>
+        public static bool CanPawnPassWithSettings(Pawn pawn, OmniPhantomWall2_PassabilitySettings settings)
+        {
+            if (pawn == null || settings == null) return false;
             
             // 敌对单位 （优先排除敌对单位，如果禁止敌对单位的话）
             if (!settings.allowHostiles && pawn.HostileTo(Faction.OfPlayer))
