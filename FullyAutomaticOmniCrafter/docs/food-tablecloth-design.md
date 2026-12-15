@@ -975,3 +975,25 @@ IntVec3 cell  = Position + local.RotatedBy(Rotation);            // 本地键 �
 ---
 
 *本文档记录截至 2026-12-08 的设计与实现状态：v1 已实现并提交 `b154f740`；v2（任意尺寸 + 每格独立设定）、v2.1（7 个尺寸变体 + 下拉菜单、室外 HP 老化修复、最近格距离修复）与 v2.2（`isEdifice=false` + `clearBuildingArea=false` + `terrainAffordanceNeeded=null`，可铺桌面、可放任意地形，诊断补丁已删）、v2.2.1（`altitudeLayer=BuildingOnTop`，修复桌上显示不全）已实现、双版本编译通过，待游戏内验证。*
+
+### 13.13 选择食物界面交互增强（v2.3，2026-12-15）
+
+- 中栏列表每一行：
+  - 悬停在条目区域（图标 + 名称，不含 i 按钮）时，通过 `TooltipHandler.TipRegion(clickRect, def.DescriptionDetailed)` 显示原版物品介绍；
+  - 行末尾新增原版 `Widgets.InfoCardButton(infoRect, def)` i 按钮（24×24，行高 32 内垂直居中），点击打开 `Dialog_InfoCard(def)` 详细信息卡；
+  - 行点击添加区域改为 `row.width - InfoButtonSize`，与 i 按钮互不重叠，点击 i 不会误触添加食物；满槽灰罩改到按钮之前绘制，避免压住按钮。
+- 左栏分类栏正上方（“食物分类”标题与“全部食物”按钮之前）新增按钮，切换 `showSubcategoryItems`（默认开）：
+  - 开：选中分类时列出该分类及其所有后代子类中的食品（自行递归 `childThingDefs` / `childCategories` 子树判断，不依赖原版仅在解析期构建的 `allChildThingDefsCached`）；
+  - 关：只列出直接挂在 `selectedCategory.childThingDefs` 中的食品；
+  - 按钮文案与悬停说明走 i18n：`FoodTablecloth_ShowSubcategoriesOn/Off/Desc`（中英文 Keyed 已补）；
+  - `EnsureFiltered` 的缓存键加入 `selectedCategory` 与 `showSubcategoryItems`，状态变化即重建列表。
+- 改动文件：`Source/FullyAutomaticOmniCrafter/Doraemon/Dialog_FoodTablecloth.cs`、`Languages/ChineseSimplified (简体中文)/Keyed/FoodTablecloth.xml`、`Languages/English/Keyed/FoodTablecloth.xml`。
+- 编译：1.6 Debug 与 1.7 Debug17 均通过（0 错误），产物已更新落盘至 `1.6/Assemblies`、`1.7/Assemblies`。未做游戏内实测。
+
+### 13.14 账单存储下拉空分组标签崩溃修复（2026-12-16）
+
+- 现象：建造美食桌布后，工作台账单窗口 `Dialog_BillConfig` 的存放地点下拉报 `System.ArgumentNullException: Value cannot be null. (Parameter 'key')`，栈顶为 `Dictionary.ContainsKey` ← `Dialog_BillConfig.FillOutputDropdownOptions`。
+- 原因：`Building_FoodTablecloth` 实现 `ISlotGroupParent` 但未继承 `Building_Storage`，Spawn 后其 `SlotGroup` 会进入 `HaulDestinationManager` 的优先级列表；原版 `FillOutputDropdownOptions` 对非 `Building_Storage`（或 `IRenameable`）的分组直接调用 `slotGroup.GroupingLabel` 作为字典键。桌布 Def 未配置 `groupingLabel`，原属性直接返回 `def.building.groupingLabel` 得到 `null`，导致 `ContainsKey(null)` 抛异常。
+- 修复：`Building_FoodTablecloth.GroupingLabel` 在 `def.building.groupingLabel` 为空时回退到 `SlotYielderLabel()`（即 `LabelCap`）。属运行时属性，不写入存档，对旧存档中已存在的桌布同样生效；未改继承关系、存档结构或 UI。副作用是桌布会出现在账单取料/存放下拉中，存放仍被 `Accepts` 拒绝，不会吞入物品。
+- 验证：1.6 Debug / 1.7 Debug17 双版本编译通过（0 错误），并已反编译确认产物包含回退逻辑；未做游戏内实测。
+- 注意：存档中 Eternal Science 的导弹库 `EternalScienceofLostS1ght.Building_BallisticMissileStorage` 同样未继承 `Building_Storage`、`GroupingLabel` 直接取 `def.building?.groupingLabel`，且其 1.7 Def 未配置 `groupingLabel`，会独立触发同一异常；不属本模组修复范围，需另修其 Def 或属性回退。

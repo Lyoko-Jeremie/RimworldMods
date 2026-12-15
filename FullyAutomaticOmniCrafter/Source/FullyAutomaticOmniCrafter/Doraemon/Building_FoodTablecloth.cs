@@ -452,7 +452,10 @@ namespace OuterrealmTech_Doraemon
             return LabelCap;
         }
 
-        public string GroupingLabel => def.building.groupingLabel;
+        // 原版账单存储下拉把 GroupingLabel 当作字典键；自定义 ISlotGroupParent 未配置 groupingLabel 时
+        // 必须回退为非空标签，否则 ContainsKey(null) 直接抛 ArgumentNullException。
+        public string GroupingLabel =>
+            !string.IsNullOrEmpty(def.building.groupingLabel) ? def.building.groupingLabel : SlotYielderLabel();
 
         public int GroupingOrder => def.building.groupingOrder;
 

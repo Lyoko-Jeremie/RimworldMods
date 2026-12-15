@@ -14,6 +14,7 @@ namespace OuterrealmTech_Doraemon
     {
         private const float RowHeight = 34f;
         private const float IconSize = 30f;
+        private const float InfoButtonSize = 24f;
         private const float LeftWidth = 170f;
         private const float RightWidth = 220f;
         private const float Gap = 8f;
@@ -26,6 +27,10 @@ namespace OuterrealmTech_Doraemon
         private string search = string.Empty;
         private string lastSearch;
         private ThingCategoryDef selectedCategory;
+        private ThingCategoryDef lastSelectedCategory;
+        // 是否同时列出选中分类下所有子类中的物品；关闭时只列直接属于该分类的物品。
+        private bool showSubcategoryItems = true;
+        private bool lastShowSubcategoryItems;
         private readonly HashSet<ThingCategoryDef> expanded = new HashSet<ThingCategoryDef>();
         private List<ThingDef> filtered;
         private List<IntVec3> orderedCells;
@@ -63,16 +68,28 @@ namespace OuterrealmTech_Doraemon
 
         private void DrawLeft(Rect rect)
         {
-            Widgets.Label(new Rect(rect.x, rect.y, rect.width, 24f), "FoodTablecloth_Categories".Translate());
+            // 分类栏正上方：是否同时显示子类物品的开关按钮。
+            Rect toggleRect = new Rect(rect.x, rect.y, rect.width, 28f);
+            string toggleLabel = (showSubcategoryItems
+                ? "FoodTablecloth_ShowSubcategoriesOn"
+                : "FoodTablecloth_ShowSubcategoriesOff").Translate();
+            if (Widgets.ButtonText(toggleRect, toggleLabel))
+            {
+                showSubcategoryItems = !showSubcategoryItems;
+                RebuildFiltered();
+            }
+            TooltipHandler.TipRegion(toggleRect, "FoodTablecloth_ShowSubcategoriesDesc".Translate());
 
-            Rect allRect = new Rect(rect.x, rect.y + 28f, rect.width, 24f);
+            Widgets.Label(new Rect(rect.x, rect.y + 32f, rect.width, 24f), "FoodTablecloth_Categories".Translate());
+
+            Rect allRect = new Rect(rect.x, rect.y + 60f, rect.width, 24f);
             if (Widgets.ButtonText(allRect, "FoodTablecloth_AllFoods".Translate()))
             {
                 selectedCategory = null;
                 RebuildFiltered();
             }
 
-            Rect view = new Rect(rect.x, rect.y + 56f, rect.width, rect.height - 56f);
+            Rect view = new Rect(rect.x, rect.y + 88f, rect.width, rect.height - 88f);
             float contentHeight = Mathf.Max(view.height, CalcTreeHeight(ThingCategoryDefOf.Foods));
             Rect content = new Rect(0f, 0f, view.width - 16f, contentHeight);
             Widgets.BeginScrollView(view, ref leftScroll, content);
@@ -199,7 +216,20 @@ namespace OuterrealmTech_Doraemon
             {
                 ThingDef def = filtered[i];
                 Rect row = new Rect(0f, y, content.width, RowHeight - 2f);
-                if (Widgets.ButtonInvisible(row))
+                // 行末尾保留原版 i 信息按钮的位置；点击添加区域不覆盖按钮，避免误触添加。
+                Rect infoRect = new Rect(
+                    row.xMax - InfoButtonSize,
+                    row.y + (row.height - InfoButtonSize) * 0.5f,
+                    InfoButtonSize,
+                    InfoButtonSize);
+                Rect clickRect = new Rect(row.x, row.y, row.width - InfoButtonSize, row.height);
+                if (full)
+                {
+                    Widgets.DrawBoxSolid(row, new Color(1f, 1f, 1f, 0.06f));
+                }
+                // 鼠标悬停显示物品介绍（i 按钮自带原版 DefInfoTip，故不包含该区域）。
+                TooltipHandler.TipRegion(clickRect, def.DescriptionDetailed);
+                if (Widgets.ButtonInvisible(clickRect))
                 {
                     if (building.AddFood(def))
                     {
@@ -210,12 +240,11 @@ namespace OuterrealmTech_Doraemon
                         Messages.Message("FoodTablecloth_Full".Translate(), MessageTypeDefOf.RejectInput, false);
                     }
                 }
-                if (full)
-                {
-                    Widgets.DrawBoxSolid(row, new Color(1f, 1f, 1f, 0.06f));
-                }
                 Widgets.ThingIcon(new Rect(row.x + 2f, row.y + 1f, IconSize, IconSize), def);
-                Widgets.Label(new Rect(row.x + 38f, row.y + 6f, row.width - 42f, 24f), def.LabelCap);
+                Widgets.Label(
+                    new Rect(row.x + 38f, row.y + 6f, row.width - 38f - InfoButtonSize - 4f, 24f),
+                    def.LabelCap);
+                Widgets.InfoCardButton(infoRect, def);
                 y += RowHeight;
             }
 
@@ -224,7 +253,10 @@ namespace OuterrealmTech_Doraemon
 
         private void EnsureFiltered()
         {
-            if (filtered != null && lastSearch == search)
+            if (filtered != null
+                && lastSearch == search
+                && lastSelectedCategory == selectedCategory
+                && lastShowSubcategoryItems == showSubcategoryItems)
             {
                 return;
             }
@@ -234,6 +266,8 @@ namespace OuterrealmTech_Doraemon
         private void RebuildFiltered()
         {
             lastSearch = search;
+            lastSelectedCategory = selectedCategory;
+            lastShowSubcategoryItems = showSubcategoryItems;
             EnsureAllFoods();
             filtered = new List<ThingDef>();
             for (int i = 0; i < allFoods.Count; i++)
@@ -258,7 +292,43 @@ namespace OuterrealmTech_Doraemon
             {
                 return def.IsWithinCategory(ThingCategoryDefOf.Foods);
             }
-            return selectedCategory.ContainedInThisOrDescendant(def);
+            if (!showSubcategoryItems)
+            {
+                // 关闭“同时显示子类物品”：只列出直接挂在当前分类下的物品。
+                List<ThingDef> direct = selectedCategory.childThingDefs;
+                for (int i = 0; i < direct.Count; i++)
+                {
+                    if (direct[i] == def)
+                    {
+                        return true;
+                    }
+                }
+                return false;
+            }
+            // 开启时自行递归遍历子树，不依赖原版 allChildThingDefsCached（仅解析期构建，可能不完整）。
+            return InCategorySubtree(selectedCategory, def);
+        }
+
+        /// <summary>def 是否直接挂在 cat 或其任意后代分类下。</summary>
+        private static bool InCategorySubtree(ThingCategoryDef cat, ThingDef def)
+        {
+            List<ThingDef> direct = cat.childThingDefs;
+            for (int i = 0; i < direct.Count; i++)
+            {
+                if (direct[i] == def)
+                {
+                    return true;
+                }
+            }
+            List<ThingCategoryDef> children = cat.childCategories;
+            for (int i = 0; i < children.Count; i++)
+            {
+                if (InCategorySubtree(children[i], def))
+                {
+                    return true;
+                }
+            }
+            return false;
         }
 
         private static void EnsureAllFoods()

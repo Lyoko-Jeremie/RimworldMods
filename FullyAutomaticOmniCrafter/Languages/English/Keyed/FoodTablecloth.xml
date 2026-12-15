@@ -7,6 +7,9 @@
     <FoodTablecloth_PickUpOne>Pick up one {0}</FoodTablecloth_PickUpOne>
     <FoodTablecloth_PickUpAll>Pick up all {0}</FoodTablecloth_PickUpAll>
     <FoodTablecloth_Categories>Food categories</FoodTablecloth_Categories>
+    <FoodTablecloth_ShowSubcategoriesOn>Show subcategory items: On</FoodTablecloth_ShowSubcategoriesOn>
+    <FoodTablecloth_ShowSubcategoriesOff>Show subcategory items: Off</FoodTablecloth_ShowSubcategoriesOff>
+    <FoodTablecloth_ShowSubcategoriesDesc>When enabled, selecting a category also lists items from all of its subcategories. When disabled, only items directly in the selected category are listed.</FoodTablecloth_ShowSubcategoriesDesc>
     <FoodTablecloth_AllFoods>All foods</FoodTablecloth_AllFoods>
     <FoodTablecloth_Filled>Filled {0}/{1}</FoodTablecloth_Filled>
     <FoodTablecloth_Full>The tablecloth has no free slots.</FoodTablecloth_Full>

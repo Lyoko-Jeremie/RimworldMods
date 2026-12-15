@@ -7,6 +7,9 @@
     <FoodTablecloth_PickUpOne>携带一份 {0}</FoodTablecloth_PickUpOne>
     <FoodTablecloth_PickUpAll>携带全部 {0}</FoodTablecloth_PickUpAll>
     <FoodTablecloth_Categories>食物分类</FoodTablecloth_Categories>
+    <FoodTablecloth_ShowSubcategoriesOn>同时显示子类物品：开</FoodTablecloth_ShowSubcategoriesOn>
+    <FoodTablecloth_ShowSubcategoriesOff>同时显示子类物品：关</FoodTablecloth_ShowSubcategoriesOff>
+    <FoodTablecloth_ShowSubcategoriesDesc>开启时，选中分类会同时列出其所有子类中的物品；关闭时只列出直接属于该分类的物品。</FoodTablecloth_ShowSubcategoriesDesc>
     <FoodTablecloth_AllFoods>全部食物</FoodTablecloth_AllFoods>
     <FoodTablecloth_Filled>已填槽位 {0}/{1}</FoodTablecloth_Filled>
     <FoodTablecloth_Full>桌布已没有空余槽位。</FoodTablecloth_Full>
