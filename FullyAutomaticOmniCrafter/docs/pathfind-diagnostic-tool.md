@@ -84,7 +84,7 @@
 
 ## 5. UI 与本地化
 
-- 结果面板：屏幕顶部居中（`WindowLayer.GameUI`，ImmediateWindow 固定 ID），显示模式标题、当前操作提示、当前对象/批次数量、已选 Pawn 名单（光标阶段）、目标格、汇总（可达数/总数/总耗时）、每个 Pawn 一行结果（`Name：状态 · 耗费 · 节点 · 单次耗时`），路径较多时结果区限高 260px 可滚动。放行规则模式在同一面板显示对象名与可滚动规则信息区（限高 340px、每行 22px；`ruleInfoLines` 依次为 Pawn 信息、默认预设结果、最少放行组合、可直接放行预设、只读提示），底部退出提示说明不修改任何墙体或 Pawn。
+- 结果面板：贴近屏幕左上角（距左、上边缘各 12px；`WindowLayer.GameUI`，ImmediateWindow 固定 ID），显示模式标题、当前操作提示、当前对象/批次数量、已选 Pawn 名单（光标阶段）、目标格、汇总（可达数/总数/总耗时）、每个 Pawn 一行结果（`Name：状态 · 耗费 · 节点 · 单次耗时`），路径较多时结果区限高 260px 可滚动。放行规则模式在同一面板显示对象名与可滚动规则信息区（限高 340px、每行 22px；`ruleInfoLines` 依次为 Pawn 信息、默认预设结果、最少放行组合、可直接放行预设、只读提示），底部退出提示说明不修改任何墙体或 Pawn。
 - 可复用已有贴图 `Textures/UI/Designators/PhantomWallPassability.png`（经既有 `PhantomWall2DesignatorTex.IconSelectPreset` 预加载），不新增材质。
 - 所有面向玩家的字符串走翻译键 `PFD_*`，新增 `Languages/ChineseSimplified (简体中文)/Keyed/PathfindDiagnostic.xml` 与 `Languages/English/Keyed/PathfindDiagnostic.xml`。
 - Def 注册：在 `Defs/ThingDefs_Buildings/DesignationCategoryDef.xml` 的 `OmniCrafter_Category.specialDesignatorClasses` 中追加 `FullyAutomaticOmniCrafter.Designator_PathfindDiagnostic`。

@@ -57,7 +57,9 @@ namespace FullyAutomaticOmniCrafter
         private const int PanelWindowId = 98346127;
         private const float PanelWidth = 620f;
         private const float PanelPadding = 8f;
-        private const float PanelTop = 86f;
+        // 诊断面板靠左上角显示，避免居中时遮挡地图主体。
+        private const float PanelLeft = 12f;
+        private const float PanelTop = 12f;
         private const float ResultRowHeight = 24f;
         private const float ResultListMaxHeight = 260f;
         private const int BatchNameMaxLength = 72;
@@ -928,7 +930,9 @@ namespace FullyAutomaticOmniCrafter
             float resultListHeight = hasResult ? Mathf.Min(results.Count * ResultRowHeight, ResultListMaxHeight) : 0f;
             float ruleListHeight = hasRuleInfo ? Mathf.Min(ruleInfoLines.Count * RuleRowHeight, RuleListMaxHeight) : 0f;
             float height = CalculatePanelHeight(resultListHeight, ruleListHeight);
-            float x = Mathf.Max(10f, (UI.screenWidth - PanelWidth) * 0.5f);
+            // 固定贴近左上角；屏幕极窄时退回左边缘，不把面板推向右侧。
+            float maxLeft = UI.screenWidth - PanelWidth;
+            float x = Mathf.Max(0f, Mathf.Min(PanelLeft, maxLeft));
             return new Rect(x, PanelTop, PanelWidth, height);
         }
 
