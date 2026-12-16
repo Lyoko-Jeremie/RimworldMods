@@ -429,28 +429,11 @@ namespace FullyAutomaticOmniCrafter
             BeginSelectCellTargeting(targeter);
         }
 
-        /// <summary>TargeterOnGUI 每帧调用：处理批次确认键，并在 Repaint 时请求绘制结果面板。</summary>
+        /// <summary>TargeterOnGUI 每帧调用：仅在 Repaint 时请求绘制结果面板。</summary>
         private static void HandleTargeterGui(LocalTargetInfo hovered)
         {
             if (stage == PathfindDiagnosticStage.None)
                 return;
-
-            if (stage == PathfindDiagnosticStage.SelectBatchPawns && Event.current.type == EventType.KeyDown &&
-                KeyBindingDefOf.Accept.KeyDownEvent)
-            {
-                if (batchPawns.Count > 0)
-                {
-                    stage = PathfindDiagnosticStage.SelectCell;
-                    hasPendingTarget = false;
-                    ReleaseResults();
-                    UpdateTexts();
-                    Targeter targeter = Find.Targeter;
-                    if (targeter != null)
-                        BeginSelectCellTargeting(targeter);
-                }
-                Event.current.Use();
-                return;
-            }
 
             if (Event.current.type == EventType.Repaint)
             {
@@ -462,12 +445,41 @@ namespace FullyAutomaticOmniCrafter
             }
         }
 
-        /// <summary>TargeterUpdate 每帧调用：处理待计算的目标格并绘制全部缓存路径。</summary>
+        /// <summary>
+        /// 判断确认键是否刚按下。Accept 默认只绑定主键盘 Return，这里额外接受小键盘 Enter；
+        /// 同时在 Update 主动轮询，不依赖 OnGUI 的 KeyDown 事件能完整传递到 Targeter。
+        /// </summary>
+        private static bool IsAcceptKeyJustPressed()
+        {
+            return KeyBindingDefOf.Accept.JustPressed || Input.GetKeyDown(KeyCode.Return) ||
+                   Input.GetKeyDown(KeyCode.KeypadEnter);
+        }
+
+        /// <summary>从“选批次”进入“选目标格”，保持当前批次不变。</summary>
+        private static void TryConfirmBatchSelection()
+        {
+            if (stage != PathfindDiagnosticStage.SelectBatchPawns || batchPawns.Count <= 0)
+                return;
+            Targeter targeter = Find.Targeter;
+            if (targeter == null)
+                return;
+            stage = PathfindDiagnosticStage.SelectCell;
+            hasPendingTarget = false;
+            ReleaseResults();
+            UpdateTexts();
+            BeginSelectCellTargeting(targeter);
+        }
+
+        /// <summary>TargeterUpdate 每帧调用：确认批次、处理待计算的目标格并绘制全部缓存路径。</summary>
         private static void HandleTargeterUpdate(LocalTargetInfo hovered)
         {
             if (stage == PathfindDiagnosticStage.None)
                 return;
             lastHeartbeatFrame = Time.frameCount;
+
+            // 在 Update 读取按键：OnGUI 的 KeyDown 可能先被其它窗口/GUI 消费，导致 onGuiAction 收不到。
+            if (stage == PathfindDiagnosticStage.SelectBatchPawns && IsAcceptKeyJustPressed())
+                TryConfirmBatchSelection();
 
             if (stage == PathfindDiagnosticStage.SelectCell && hasPendingTarget)
             {

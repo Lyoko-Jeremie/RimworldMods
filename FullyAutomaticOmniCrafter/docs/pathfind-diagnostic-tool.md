@@ -23,7 +23,7 @@
 | 原生绘制 | `Verse/AI/PawnPath.cs` `DrawPath(Pawn)` | 使用 `GenDraw.DrawLineBetween` 即时绘制白线，只读 `NodesReversed/Peek`，不 `ConsumeNextNode`；`Dispose()` 归还 `map.pawnPathPool`，失败路径 `NotFound` 的 `Dispose` 是安全的空操作。 |
 | 光标选择器 | `RimWorld/Targeter.cs` 十参数重载 `BeginTargeting(targetParams, action, highlightAction, targetValidator, caster, actionWhenFinished, mouseAttachment, playSoundOnAction, onGuiAction, onUpdateAction)` | `caster = null` 时不会因“未选中施法者”而失效；`action` 回调里再次 `BeginTargeting` 会把 `needsStopTargetingCall` 置回 false，从而持续停留在同一阶段；右键/Esc 会调用 `StopTargeting`，其中先执行 `actionWhenFinished` 再清空回调。 |
 | 输入处理顺序 | `RimWorld/MapInterface.cs` | `MapInterfaceOnGUI_BeforeMainTabs` 里 `targeter.TargeterOnGUI()` 负责 `onGuiAction`；`MapInterfaceUpdate` 每帧调用 `TargeterUpdate() → onUpdateAction`；`UIRoot_OnGUI` 后半段才 `HandleMapClicks()` 处理点击。 |
-| 事件阶段 | 同上 | 确认批次的 Enter（`KeyBindingDefOf.Accept.KeyDownEvent`）只能在 `onGuiAction`（OnGUI 的 KeyDown 事件）里处理并 `Event.current.Use()`；寻路计算与绘制放在 `onUpdateAction`（Update）里。 |
+| 事件阶段 | 同上 | 批次确认改为在 `onUpdateAction`（主线程 Update）轮询 `KeyBindingDefOf.Accept.JustPressed` 及主/小键盘 Enter（`Input.GetKeyDown`），不再依赖 OnGUI 的 KeyDown 事件能完整传到 Targeter；寻路计算与绘制同样放在 `onUpdateAction` 里。 |
 | 原版多选 | `RimWorld/Selector.cs` `SelectedPawns` | 返回复用静态临时列表，必须立刻拷贝，不能长期持有。 |
 | 设计器 | `Verse/Designator.cs`、`Verse/Gizmo.cs` | 重写 `ProcessInput(Event)` 且不调用 base，工具不会成为常驻 Designator，也不会抢走原版设计器的点击；仅弹出模式选择 FloatMenu。 |
 
@@ -41,8 +41,8 @@
 2. `Start` 先 `ResetSession()`（释放全部池化路径）并 `Find.Targeter.StopTargeting()` 清掉残留目标器，然后按模式进入首阶段：
    - 单 Pawn：`SelectPawn`，左键任意可见 Pawn（任意派系/动物/机械）→ 记录该 Pawn，进入 `SelectCell`。
    - 原版多选：启动瞬间拷贝 `Find.Selector.SelectedPawns` 中本地图可用 Pawn 作为批次；空则提示改用其它模式并退出；否则直接进入 `SelectCell`。
-   - 光标累积点选：空批次进入 `SelectBatchPawns`；每次左键切换点选 Pawn 的加入/移除；`KeyBindingDefOf.Accept`（Enter）确认后进入 `SelectCell`；右键/Esc 取消。
-   - 混合：先用原版当前选中的可用 Pawn 作为初始批次（可为 0），仍在 `SelectBatchPawns` 用光标继续增删，Enter 确认后进入 `SelectCell`。
+   - 光标累积点选：空批次进入 `SelectBatchPawns`；每次左键切换点选 Pawn 的加入/移除；Update 中检测到确认键（`KeyBindingDefOf.Accept` 绑定的键、主键盘或小键盘 Enter）后进入 `SelectCell`；右键/Esc 取消。
+   - 混合：先用原版当前选中的可用 Pawn 作为初始批次（可为 0），仍在 `SelectBatchPawns` 用光标继续增删，Update 确认后进入 `SelectCell`。
    - 放行规则：进入 `SelectPawn`；左键点击本地图可用 Pawn 后调用 `AnalyzePassabilityRules(picked)` 并刷新面板，继续停留在 `SelectPawn` 等待切换 Pawn；不进入 `SelectCell`，不调用寻路也不绘制路径。
 3. `SelectCell`：`TargetingParameters` 只允许 `canTargetLocations=true`，所有 Thing 类别（pawn/fire/building/item/plant/animals/humans/mechs/subhumans/entities/bloodfeeders/corpses）全部设为 false，并关闭 `mustBeSelectable` 等过滤 → 任意格（包括被占/被墙挡住/Pawn 自身所在格）均可点击，`TargetInfo.Cell` 即目标格。
 4. 左键点击目标格：回调只记录 `pendingTargetCell` 并马上再次 `BeginTargeting` 留在 `SelectCell`；真正的计算推迟到下一次 `TargeterUpdate → onUpdateAction`（主线程 Update），从而不在 OnGUI 点击回调里跑寻路。
@@ -51,8 +51,8 @@
 
 - `targetValidator` 始终返回 true，所有点击都进入我们的 `action`；`action` 内部再检查目标是否合法，并且**无论点击是否命中合法目标都重新 `BeginTargeting`**，否则空的点击会让原版 `Targeter.ProcessInputEvents` 因为 `needsStopTargetingCall` 仍为 true 而 `StopTargeting()` 导致工具意外退出。
 - `highlightAction = null`：保留原版 `GenDraw.DrawTargetHighlight` 的高亮（Pawn 括号/格子高亮）。
-- `onUpdateAction` 每帧：更新心跳帧 `lastHeartbeatFrame`；若 `stage == SelectCell && hasPendingTarget`，清 pending 并调用 `ComputeResults`；随后 `DrawAllPaths()`。首次计算在同一调用内完成全部 Pawn 的计算与全部路径的绘制。
-- `onGuiAction`：处于 `SelectBatchPawns` 时检测 `KeyBindingDefOf.Accept.KeyDownEvent` 并确认批次（空批次只忽略并消耗按键）；`Repaint` 时调用 `Find.WindowStack.ImmediateWindow` 显示面板（固定 ID，避免每帧新增窗口）。面板不设置 `absorbInputAroundWindow`（否则所有地图点击都会被堵住），也不在 TargeterOnGUI 里提前 `Use()`；面板上的左键先由 `WindowStack` 交给 ImmediateWindow（支持拖动滚动条），若事件未被 GUI 消耗而到达 `Targeter.ProcessInputEvents`，则由 `HandlePawnClicked`/`HandleCellClicked` 开头的 `IsLeftMouseDownOnPanel()` 分支识别，只重新 `BeginTargeting`（清零 `needsStopTargetingCall`）而不记录目标；点面板不会选 Pawn、不会选格。右键/Esc 仍由原版 Targeter 处理为退出。
+- `onUpdateAction` 每帧：更新心跳帧 `lastHeartbeatFrame`；处于 `SelectBatchPawns` 时用 `IsAcceptKeyJustPressed()` 检测确认键（`KeyBindingDefOf.Accept.JustPressed` 或 `Input.GetKeyDown(KeyCode.Return/KeypadEnter)`），批次非空则调用 `TryConfirmBatchSelection()` 切到 `SelectCell`（空批次忽略）；若 `stage == SelectCell && hasPendingTarget`，清 pending 并调用 `ComputeResults`；随后 `DrawAllPaths()`。首次计算在同一调用内完成全部 Pawn 的计算与全部路径的绘制。以前在 `onGuiAction` 里检查 `Event.current.type == KeyDown && Accept.KeyDownEvent` 时，KeyDown 事件可能在到达 Targeter 前被其它窗口/GUI 消费，且默认 Accept 不包含小键盘 Enter，导致按 Enter 无响应；改到 Update 读取输入可绕开事件消费并同时覆盖两种 Enter。
+- `onGuiAction`：仅在 `Event.current.type == EventType.Repaint` 时调用 `Find.WindowStack.ImmediateWindow` 显示面板（固定 ID，避免每帧新增窗口）。面板不设置 `absorbInputAroundWindow`（否则所有地图点击都会被堵住），也不在 TargeterOnGUI 里提前 `Use()`；面板上的左键先由 `WindowStack` 交给 ImmediateWindow（支持拖动滚动条），若事件未被 GUI 消耗而到达 `Targeter.ProcessInputEvents`，则由 `HandlePawnClicked`/`HandleCellClicked` 开头的 `IsLeftMouseDownOnPanel()` 分支识别，只重新 `BeginTargeting`（清零 `needsStopTargetingCall`）而不记录目标；点面板不会选 Pawn、不会选格。右键/Esc 仍由原版 Targeter 处理为退出。
 - 启动时（入口 `ProcessInput` 与 `Start`）主动调用 `Find.DesignatorManager.Deselect()`：本工具不经过 `DesignatorManager.Select(this)`，若不取消旧设计器，`DesignatorManager.ProcessInputEvents`（先于 Targeter）会吞掉地图点击。此为对旧设计器选中状态的正常切换，不触碰任何 Pawn。
 - FloatMenu 选项在被鼠标点击的同一次事件里启动 Targeter 是安全的：FloatMenu/GUI 按钮与 `GizmoGridDrawer` 会 `Event.current.Use()`，随后同一帧的 `Targeter.ProcessInputEvents` 看到的已不是 MouseDown，不会把菜单点击误当成 Pawn/目标格。
 - `actionWhenFinished = HandleTargeterStopped`：右键/Esc/原版 `Notify_SwitchedMap` 等调用 `StopTargeting` 时触发，仅做 `ResetSession()`（不再次调用 `StopTargeting`，防止递归或误停其它工具）。
@@ -106,7 +106,7 @@
 - 进入游戏后在“超维科技”建筑分类应看到“寻路诊断”图标；点击弹出五种模式。
 - 单 Pawn：选一个殖民者/任意动物/敌人 → 点空地、障碍后、被幻影墙隔开处、被墙隔开处；检查路径线、可达/不可达状态、耗费/节点/耗时、右键退出后路径消失。
 - 批量原版多选：先用原版框选/多选多个 Pawn，再点工具“原版多选”，选目标格，确认同一帧出现全部 Pawn 的路径与逐行结果，并继续点第二个目标格（批次不变，旧路径被替换）。
-- 批量光标累积：点选多个 Pawn（左键加/减）、Enter（或绑定的确认键）后选格；出结果后继续选下一个目标格；右键/Esc 任意阶段取消后无残留、无报错。
-- 批量混合：原版选中一部分 → 混合模式 → 光标增删 → Enter → 选格 → 结果后继续选格。
+- 批量光标累积：点选多个 Pawn（左键加/减）、主键盘 Enter 或小键盘 Enter（或绑定的确认键）后选格；出结果后继续选下一个目标格；右键/Esc 任意阶段取消后无残留、无报错。
+- 批量混合：原版选中一部分 → 混合模式 → 光标增删 → Enter（主/小键盘均可）→ 选格 → 结果后继续选格。
 - 放行规则诊断：选殖民者 → 应仅列单项“允许殖民者”，预设含默认/允许所有/允许友方/仅殖民者/猎场模式等；选敌方人类 → 仅“允许敌对单位”；选玩家动物/宠物/机械/实体/树精/虫族检查各自对应规则；选访客类人检查多项可放行规则；构造（或使用存档中）敌对囚犯确认显示“允许敌对单位 + 对应囚犯规则”的组合；再次点击其他 Pawn 面板刷新，右键/Esc 退出，且任何墙体的规则、Pawn 状态均未改变。
 - 回归：执行诊断前后被诊断 Pawn 的当前 Job、目标、路径线、选中状态不变；工具退出后没有白色路径残留。
