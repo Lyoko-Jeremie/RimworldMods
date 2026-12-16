@@ -328,11 +328,41 @@ namespace OuterrealmTechRobot
             GUI.color = Color.white;
             y = backupRect.yMax + 8f;
 
-            if (pawn != null && pawn.Spawned &&
-                Widgets.ButtonText(new Rect(inner.x, y, inner.width, 34f),
-                    "ArtificialMaidBackupCloudLocate".Translate()))
+            if (pawn != null && pawn.Spawned)
             {
-                CameraJumper.TryJumpAndSelect(pawn);
+                Rect locateRect = new Rect(inner.x, y, inner.width, 34f);
+                if (Widgets.ButtonText(locateRect, "ArtificialMaidBackupCloudLocate".Translate()))
+                {
+                    CameraJumper.TryJumpAndSelect(pawn);
+                }
+
+                y = locateRect.yMax + 6f;
+            }
+
+            // 完全重置入口：判定基于目标女仆的实时状态，不可用时禁用并在悬停时显示原因。
+            bool canReset = ArtificialMaidResetUtility.CanReset(pawn, targetMap, out string resetReason);
+            Rect resetRect = new Rect(inner.x, y, inner.width, 34f);
+            if (!canReset)
+            {
+                GUI.color = Color.gray;
+            }
+
+            bool resetClicked = Widgets.ButtonText(resetRect, "ArtificialMaidResetMaid".Translate(), active: canReset);
+            GUI.color = Color.white;
+            if (resetClicked && canReset)
+            {
+                ConfirmResetMaid(record);
+            }
+
+            if (!string.IsNullOrEmpty(resetReason))
+            {
+                TooltipHandler.TipRegion(resetRect, resetReason);
+                if (!canReset && y + 44f <= inner.yMax)
+                {
+                    Text.Font = GameFont.Tiny;
+                    Widgets.Label(new Rect(inner.x, resetRect.yMax + 2f, inner.width, 20f), resetReason);
+                    Text.Font = GameFont.Small;
+                }
             }
         }
 
@@ -345,6 +375,39 @@ namespace OuterrealmTechRobot
             GUI.color = Color.white;
             Widgets.Label(valueRect, value ?? "-");
             y += 27f;
+        }
+
+        private void ConfirmResetMaid(ArtificialMaidBackupCloud.MaidRegistryRecord record)
+        {
+            string text = "ArtificialMaidResetConfirmText".Translate(record.Label);
+            Dialog_MessageBox dialog = new Dialog_MessageBox(
+                text,
+                "ArtificialMaidResetDropGear".Translate(),
+                delegate { ExecuteResetMaid(record, false); },
+                "ArtificialMaidResetDestroyGear".Translate(),
+                delegate { ExecuteResetMaid(record, true); },
+                title: "ArtificialMaidResetConfirmTitle".Translate());
+            dialog.buttonCText = "ArtificialMaidResetCancel".Translate();
+            dialog.buttonCAction = delegate { };
+            dialog.cancelAction = delegate { };
+            dialog.doCloseX = true;
+            Find.WindowStack.Add(dialog);
+        }
+
+        private void ExecuteResetMaid(ArtificialMaidBackupCloud.MaidRegistryRecord record, bool destroyGear)
+        {
+            if (ArtificialMaidBackupCloud.TryResetMaid(record.SerialNumber, targetMap, targetPosition, destroyGear,
+                    out Pawn newPawn, out string reason))
+            {
+                Messages.Message("ArtificialMaidResetSucceeded".Translate(newPawn.LabelShort), newPawn,
+                    MessageTypeDefOf.PositiveEvent);
+                ArtificialMaidBackupCloud.RequestAudit();
+                RefreshRecords();
+            }
+            else
+            {
+                Messages.Message(reason ?? "ArtificialMaidResetUnavailable".Translate(), MessageTypeDefOf.RejectInput);
+            }
         }
 
         private void ConfirmRecovery(ArtificialMaidBackupCloud.MaidRegistryRecord record,

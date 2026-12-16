@@ -56,6 +56,11 @@ As arranged, or perhaps by coincidence, they have brought an ownerless Artificia
     <ArtificialMaidBackupCloudRestoredLabel>Backup Restored</ArtificialMaidBackupCloudRestoredLabel>
     <ArtificialMaidBackupCloudRestoredText>Artificial Maid {0} has been restored from the backup cloud.</ArtificialMaidBackupCloudRestoredText>
     <ArtificialMaidBackupCloudUnknownMaid>Unknown Artificial Maid</ArtificialMaidBackupCloudUnknownMaid>
+    <ArtificialMaidDevTriggerEventLabel>Debug: Trigger Custom Event</ArtificialMaidDevTriggerEventLabel>
+    <ArtificialMaidDevTriggerEventDesc>Shown only in developer mode with god mode enabled. Click to choose a custom incident from this mod to trigger.</ArtificialMaidDevTriggerEventDesc>
+    <ArtificialMaidDevNoCustomEvents>No custom incidents from this mod are available.</ArtificialMaidDevNoCustomEvents>
+    <ArtificialMaidDevEventTargetNotAllowed>Incident {0} cannot be fired on the current map.</ArtificialMaidDevEventTargetNotAllowed>
+    <ArtificialMaidDevEventFailed>Incident {0} failed to fire.</ArtificialMaidDevEventFailed>
 
     <AutoHibernateLabel>Auto-Hibernate</AutoHibernateLabel>
     <AutoHibernateDesc>If enabled, idle artificial maids will automatically seek this display case for hibernation.</AutoHibernateDesc>
@@ -121,6 +126,20 @@ As arranged, or perhaps by coincidence, they have brought an ownerless Artificia
     <ArtificialMaidBackupCloudInvalidMaid>The target is not a valid Artificial Maid.</ArtificialMaidBackupCloudInvalidMaid>
     <ArtificialMaidBackupCloudBackupFailedReason>Backup failed at stage: {0}</ArtificialMaidBackupCloudBackupFailedReason>
     <ArtificialMaidBackupCloudSerialConflict>Multiple maids share this serial number. Automatic recovery is disabled.</ArtificialMaidBackupCloudSerialConflict>
+
+    <ArtificialMaidResetMaid>Full reset</ArtificialMaidResetMaid>
+    <ArtificialMaidResetInvalidMaid>The target is not a valid Artificial Maid.</ArtificialMaidResetInvalidMaid>
+    <ArtificialMaidResetUnavailable>Only a living player-owned Artificial Maid on a map can be fully reset.</ArtificialMaidResetUnavailable>
+    <ArtificialMaidResetMapUnavailable>The workshop map is unavailable, so the maid cannot be fully reset.</ArtificialMaidResetMapUnavailable>
+    <ArtificialMaidResetInProgress>Another reset is already in progress. Please wait.</ArtificialMaidResetInProgress>
+    <ArtificialMaidResetSerialConflict>Multiple maids share this serial number. Full reset is disabled.</ArtificialMaidResetSerialConflict>
+    <ArtificialMaidResetConfirmTitle>Full reset maid</ArtificialMaidResetConfirmTitle>
+    <ArtificialMaidResetConfirmText>Fully reset {0}?\n\nOnly the name, appearance, and this mod's master-servant bond will be kept. Everything else is reset to a newly fabricated maid state (including health, genes, traits, backstory, skills, ideoligion, royal titles, social relations, memories, abilities, and all toggle settings).\n\nThe new maid will be regenerated beside this workshop using the standard fabrication process (including standard gear).\n\nChoose how to handle the old maid's equipment, worn apparel, and inventory:</ArtificialMaidResetConfirmText>
+    <ArtificialMaidResetDropGear>Drop equipment, apparel, and inventory here</ArtificialMaidResetDropGear>
+    <ArtificialMaidResetDestroyGear>Destroy equipment, apparel, and inventory</ArtificialMaidResetDestroyGear>
+    <ArtificialMaidResetCancel>Cancel</ArtificialMaidResetCancel>
+    <ArtificialMaidResetSucceeded>Artificial Maid {0} was fully reset.</ArtificialMaidResetSucceeded>
+    <ArtificialMaidResetFailed>Full reset failed: {0}</ArtificialMaidResetFailed>
 
     <ArtificialMaidBackupCloudObjectState_Unknown>Unknown</ArtificialMaidBackupCloudObjectState_Unknown>
     <ArtificialMaidBackupCloudObjectState_ActiveOnMap>Active on map</ArtificialMaidBackupCloudObjectState_ActiveOnMap>

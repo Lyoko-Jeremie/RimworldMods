@@ -60,6 +60,10 @@ namespace OuterrealmTechRobot
         // 首次生成后延迟少量 tick，等待其他 Mod 完成 Pawn 初始化。
         private const int InitialBackupDelayTicks = 30;
 
+        // 完全重置期间暂停备份云的生命周期回调，避免旧女仆的 DeSpawn/Destroy/Discard
+        // 覆盖快照或污染注册表；重置完成后由 TryResetMaid 统一写入新女仆状态。
+        private static bool resetInProgress;
+
         // 存档用列表。Scribe 可以稳定保存 List，但 Dictionary 需要加载后重建索引。
         private List<BackupRecord> backups = new List<BackupRecord>();
 
@@ -206,6 +210,11 @@ namespace OuterrealmTechRobot
 
         public static void NotifyMaidKilled(Pawn pawn)
         {
+            if (resetInProgress)
+            {
+                return;
+            }
+
             ArtificialMaidBackupCloud cloud = Current;
             cloud?.RegisterOrUpdateMaid(pawn, true);
             cloud?.BackupPawn(pawn, true);
@@ -214,6 +223,11 @@ namespace OuterrealmTechRobot
 
         public static void NotifyMaidDestroyed(Pawn pawn)
         {
+            if (resetInProgress)
+            {
+                return;
+            }
+
             ArtificialMaidBackupCloud cloud = Current;
             cloud?.RegisterOrUpdateMaid(pawn, true);
             cloud?.BackupPawn(pawn, true);
@@ -222,6 +236,11 @@ namespace OuterrealmTechRobot
 
         public static void NotifyMaidDiscarding(Pawn pawn)
         {
+            if (resetInProgress)
+            {
+                return;
+            }
+
             ArtificialMaidBackupCloud cloud = Current;
             cloud?.RegisterOrUpdateMaid(pawn, true);
             cloud?.BackupPawn(pawn, true);
@@ -230,6 +249,11 @@ namespace OuterrealmTechRobot
 
         public static void NotifyMaidSpawned(Pawn pawn)
         {
+            if (resetInProgress)
+            {
+                return;
+            }
+
             ArtificialMaidBackupCloud cloud = Current;
             MaidRegistryRecord record = cloud?.RegisterOrUpdateMaid(pawn, true);
             if (record != null)
@@ -240,6 +264,11 @@ namespace OuterrealmTechRobot
 
         public static void NotifyMaidDespawned(Pawn pawn)
         {
+            if (resetInProgress)
+            {
+                return;
+            }
+
             ArtificialMaidBackupCloud cloud = Current;
             MaidRegistryRecord record = cloud?.RegisterOrUpdateMaid(pawn, true);
             if (record != null)
@@ -266,6 +295,99 @@ namespace OuterrealmTechRobot
         public static bool TryRestore(string serialNumber, Map map, IntVec3 position, out Pawn restoredPawn)
         {
             return TryRecoverOrRestore(serialNumber, map, position, out restoredPawn, out _);
+        }
+
+        /// <summary>
+        /// 完全重置指定序列号的女仆：生成全新的干净女仆，只保留名字、外观与主从关系，
+        /// 旧女仆的装备和背包按 destroyGear 选择在原位置掉落或销毁。
+        /// 重置成功后立即刷新备份云记录与快照，并沿用原序列号。
+        /// </summary>
+        public static bool TryResetMaid(string serialNumber, Map map, IntVec3 position, bool destroyGear,
+            out Pawn newPawn, out string reason)
+        {
+            newPawn = null;
+            reason = null;
+            ArtificialMaidBackupCloud cloud = Current;
+            if (cloud == null)
+            {
+                reason = "ArtificialMaidBackupCloudServiceUnavailable".Translate();
+                return false;
+            }
+
+            if (resetInProgress)
+            {
+                reason = "ArtificialMaidResetInProgress".Translate();
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(serialNumber))
+            {
+                reason = "ArtificialMaidBackupCloudNoRegistry".Translate();
+                return false;
+            }
+
+            // 先刷新一次审计，确保序列号冲突与对象状态是最新的。
+            cloud.AuditAllMaids();
+            cloud.nextAuditTick = Find.TickManager.TicksGame + AuditIntervalTicks;
+
+            if (!TryGetRegistryRecord(serialNumber, out MaidRegistryRecord registry))
+            {
+                reason = "ArtificialMaidBackupCloudNoRegistry".Translate();
+                return false;
+            }
+
+            if (registry.ObjectState == MaidObjectState.SerialConflict)
+            {
+                reason = "ArtificialMaidResetSerialConflict".Translate();
+                return false;
+            }
+
+            Pawn oldPawn = cloud.ResolvePawn(registry);
+            if (!ArtificialMaidResetUtility.CanReset(oldPawn, map, out reason))
+            {
+                return false;
+            }
+
+            // 重置期间屏蔽备份云的全部生命周期回调：旧女仆的 DeSpawn/Destroy/Discard
+            // 不能把旧状态写回快照或注册表，新女仆的 Spawn 也由本方法统一登记。
+            resetInProgress = true;
+            try
+            {
+                if (!ArtificialMaidResetUtility.TryReset(oldPawn, map, position, destroyGear, out Pawn fresh,
+                        out reason))
+                {
+                    return false;
+                }
+
+                MaidRegistryRecord updated = cloud.RegisterOrUpdateMaid(fresh, true);
+                if (updated == null)
+                {
+                    reason = "ArtificialMaidResetFailed".Translate("Unable to register the reset Artificial Maid.");
+                    return false;
+                }
+
+                if (!cloud.BackupPawn(fresh, true))
+                {
+                    Log.Warning("[OuterrealmTechRobot] Artificial Maid was fully reset but its immediate backup failed. " +
+                                "serial=" + serialNumber + ", stage=" + updated.LastBackupStage +
+                                ", error=" + updated.LastBackupError);
+                }
+
+                newPawn = fresh;
+                reason = null;
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Log.Error("[OuterrealmTechRobot] Artificial Maid full reset failed. serial=" + serialNumber +
+                          "\n" + ex);
+                reason = "ArtificialMaidResetFailed".Translate(ex.Message);
+                return false;
+            }
+            finally
+            {
+                resetInProgress = false;
+            }
         }
 
         private static ResurrectionParams ResurrectionParms

@@ -130,6 +130,7 @@
   <ItemGroup>
     <Compile Include="ArtificialMaidBackupCloud.cs" />
     <Compile Include="ArtificialMaidHealthUtility.cs" />
+    <Compile Include="ArtificialMaidResetUtility.cs" />
     <Compile Include="ArtificialMaidHighDimUtility.cs" />
     <Compile Include="ArtificialMaidHairs\HairOffsetExtension.cs" />
     <Compile Include="ArtificialMaidMapComponent.cs" />

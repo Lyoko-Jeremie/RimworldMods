@@ -64,12 +64,13 @@ namespace OuterrealmTechRobot
         }
 
         // 护卫队规模固定为一次小型中立访问队。
+        // 注意：本事件 Def 的 category 是 Misc，而 Misc 类别带有 needsParmsPoints=true，
+        // 故事讲述者在触发前就会把 parms.points 预填为当前殖民地的威胁点数（可达 10000）。
+        // 若只在 parms.points < 0 时才赋值，高财富殖民地会按上万点数生成数百名护卫队成员，
+        // 因此这里必须无条件覆盖为固定点数。
         protected override void ResolveParmsPoints(IncidentParms parms)
         {
-            if (parms.points < 0f)
-            {
-                parms.points = 500f;
-            }
+            parms.points = 500f;
         }
 
         // 优先选择成年可交流的人形单位作为护卫队领队。

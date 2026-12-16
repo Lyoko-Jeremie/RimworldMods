@@ -56,6 +56,11 @@
     <ArtificialMaidBackupCloudRestoredLabel>备份恢复完成</ArtificialMaidBackupCloudRestoredLabel>
     <ArtificialMaidBackupCloudRestoredText>人造人女仆 {0} 已从备份云恢复。</ArtificialMaidBackupCloudRestoredText>
     <ArtificialMaidBackupCloudUnknownMaid>未知人造人女仆</ArtificialMaidBackupCloudUnknownMaid>
+    <ArtificialMaidDevTriggerEventLabel>调试：触发自定义事件</ArtificialMaidDevTriggerEventLabel>
+    <ArtificialMaidDevTriggerEventDesc>仅在开发者模式且开启上帝模式时显示，点击后选择要触发的本模组自定义事件。</ArtificialMaidDevTriggerEventDesc>
+    <ArtificialMaidDevNoCustomEvents>没有可触发的本模组自定义事件。</ArtificialMaidDevNoCustomEvents>
+    <ArtificialMaidDevEventTargetNotAllowed>事件 {0} 无法在当前地图触发。</ArtificialMaidDevEventTargetNotAllowed>
+    <ArtificialMaidDevEventFailed>事件 {0} 触发失败。</ArtificialMaidDevEventFailed>
 
     <AutoHibernateLabel>自动休眠</AutoHibernateLabel>
     <AutoHibernateDesc>启用后，空闲的人造人女仆将自动寻找此展示柜进行休眠。</AutoHibernateDesc>
@@ -121,6 +126,20 @@
     <ArtificialMaidBackupCloudInvalidMaid>目标不是有效的人造人女仆。</ArtificialMaidBackupCloudInvalidMaid>
     <ArtificialMaidBackupCloudBackupFailedReason>备份失败，阶段：{0}</ArtificialMaidBackupCloudBackupFailedReason>
     <ArtificialMaidBackupCloudSerialConflict>检测到多个相同序列号的女仆，已禁止自动恢复。</ArtificialMaidBackupCloudSerialConflict>
+
+    <ArtificialMaidResetMaid>完全重置</ArtificialMaidResetMaid>
+    <ArtificialMaidResetInvalidMaid>目标不是有效的人造人女仆。</ArtificialMaidResetInvalidMaid>
+    <ArtificialMaidResetUnavailable>只有位于地图上的存活玩家女仆才能完全重置。</ArtificialMaidResetUnavailable>
+    <ArtificialMaidResetMapUnavailable>当前制造机所在地图不可用，无法完全重置。</ArtificialMaidResetMapUnavailable>
+    <ArtificialMaidResetInProgress>正在执行其他重置操作，请稍候。</ArtificialMaidResetInProgress>
+    <ArtificialMaidResetSerialConflict>检测到多个相同序列号的女仆，已禁止完全重置。</ArtificialMaidResetSerialConflict>
+    <ArtificialMaidResetConfirmTitle>完全重置女仆</ArtificialMaidResetConfirmTitle>
+    <ArtificialMaidResetConfirmText>确定要完全重置 {0} 吗？\n\n只会保留名字、外观与本 Mod 的主从绑定，其余内容全部重置为全新制造的女仆状态（包括健康、基因、特质、背景、技能、文化、皇室头衔、社交关系、记忆、能力以及各种开关设置）。\n\n新女仆将按标准制造流程在制造机旁重新生成（含标准装备）。\n\n请选择旧女仆装备、穿戴物与背包的处理方式：</ArtificialMaidResetConfirmText>
+    <ArtificialMaidResetDropGear>装备、穿戴物和背包掉落原地</ArtificialMaidResetDropGear>
+    <ArtificialMaidResetDestroyGear>装备、穿戴物和背包直接销毁</ArtificialMaidResetDestroyGear>
+    <ArtificialMaidResetCancel>取消</ArtificialMaidResetCancel>
+    <ArtificialMaidResetSucceeded>人造人女仆 {0} 已完全重置。</ArtificialMaidResetSucceeded>
+    <ArtificialMaidResetFailed>完全重置失败：{0}</ArtificialMaidResetFailed>
 
     <ArtificialMaidBackupCloudObjectState_Unknown>未知</ArtificialMaidBackupCloudObjectState_Unknown>
     <ArtificialMaidBackupCloudObjectState_ActiveOnMap>地图活动中</ArtificialMaidBackupCloudObjectState_ActiveOnMap>

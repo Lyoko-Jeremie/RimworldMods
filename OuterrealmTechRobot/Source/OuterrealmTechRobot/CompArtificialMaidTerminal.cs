@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
+using System.Linq;
 using RimWorld;
 using Verse;
 
@@ -52,6 +53,62 @@ namespace OuterrealmTechRobot
                 icon = ArtificialMaidTex.IconBackupCloud,
                 action = OpenBackupCloudMenu
             };
+
+            // 调试按钮：仅在开发者模式且开启上帝模式时显示，用于快捷触发本模组的自定义事件
+            if (DebugSettings.ShowDevGizmos)
+            {
+                yield return new Command_Action
+                {
+                    defaultLabel = "ArtificialMaidDevTriggerEventLabel".Translate(),
+                    defaultDesc = "ArtificialMaidDevTriggerEventDesc".Translate(),
+                    icon = TexButton.GodModeDisabled,
+                    action = OpenCustomIncidentMenu
+                };
+            }
+        }
+
+        /// <summary>
+        /// 打开调试事件子菜单，列出本模组定义的全部事件
+        /// </summary>
+        private void OpenCustomIncidentMenu()
+        {
+            List<FloatMenuOption> list = new List<FloatMenuOption>();
+            foreach (IncidentDef def in DefDatabase<IncidentDef>.AllDefs
+                         .Where(d => d.modContentPack == parent.def.modContentPack && d.Worker != null)
+                         .OrderBy(d => d.defName))
+            {
+                IncidentDef localDef = def;
+                list.Add(new FloatMenuOption(localDef.LabelCap, delegate { TriggerCustomIncident(localDef); }));
+            }
+
+            if (list.Count == 0)
+            {
+                list.Add(new FloatMenuOption("ArtificialMaidDevNoCustomEvents".Translate(), null));
+            }
+
+            Find.WindowStack.Add(new FloatMenu(list));
+        }
+
+        /// <summary>
+        /// 按原版调试菜单的方式强制触发指定事件
+        /// </summary>
+        private void TriggerCustomIncident(IncidentDef def)
+        {
+            Map map = this.parent.Map;
+            if (map == null || !def.TargetAllowed(map))
+            {
+                Messages.Message("ArtificialMaidDevEventTargetNotAllowed".Translate(def.label),
+                    MessageTypeDefOf.RejectInput, false);
+                return;
+            }
+
+            IncidentParms parms = StorytellerUtility.DefaultParmsNow(def.category, map);
+            parms.forced = true;
+            if (!def.Worker.TryExecute(parms))
+            {
+                Messages.Message("ArtificialMaidDevEventFailed".Translate(def.label),
+                    MessageTypeDefOf.RejectInput, false);
+            }
         }
 
         private void OpenBackupCloudMenu()
