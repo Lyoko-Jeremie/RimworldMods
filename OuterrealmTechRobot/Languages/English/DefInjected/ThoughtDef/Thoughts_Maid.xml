@@ -7,5 +7,6 @@
   <ArtificialMaidAura_Mood.stages.0.label>maid's presence</ArtificialMaidAura_Mood.stages.0.label>
   <ArtificialMaidAura_Mood.stages.0.description>The maid is right beside me. Her presence fills me with strength and confidence.</ArtificialMaidAura_Mood.stages.0.description>
   <ArtificialMaidSubdued_Mood.stages.0.label>Subdued by Outerrealm Tech</ArtificialMaidSubdued_Mood.stages.0.label>
-  <ArtificialMaidSubdued_Mood.stages.0.description>Outerrealm Tech's control field has locked down all my functions: unable to act, unable to resist, only consciousness drifting in the darkness.</ArtificialMaidSubdued_Mood.stages.0.description>
+<!--  我被超维科技的控制场制服了，只感觉意识在黑暗中漂浮。-->
+  <ArtificialMaidSubdued_Mood.stages.0.description>I was subdued by Outerrealm Tech's control field, only feeling my consciousness drifting in the darkness.</ArtificialMaidSubdued_Mood.stages.0.description>
 </LanguageData>
